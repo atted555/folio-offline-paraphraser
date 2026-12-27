@@ -35,6 +35,10 @@ The packaged app runs on **Apple silicon with macOS 14 or later**. It is signed 
 - Folio reads the clipboard when you paste. Copying replaces the clipboard contents. System clipboard history, synced clipboards and third-party clipboard managers operate separately.
 - Check each change for meaning. The rules skip many common quotations, numbers, links and code spans, but unusual formats can slip through. Folio cannot determine who wrote a passage or predict a detector score.
 
+## Can Folio tell whether AI wrote a passage?
+
+The released app only edits wording. The [offline authorship experiment](experiments/authorship) contains source for a small classifier that could learn from labeled examples. It is disabled, untrained and excluded from the app. It has no access to your draft.
+
 ## Build from source
 
 Use a Mac with the Xcode command line tools and a macOS 15 or newer SDK. From the repository root, run
@@ -45,10 +49,10 @@ sh build.sh
 
 The script compiles for the current Mac, applies an ad hoc signature, verifies it, runs five native engine tests and creates `build/Folio-Mac.zip`. It prints the temporary build directory. To run the optional panel tests from that directory, use `Folio.app/Contents/MacOS/Folio --ui-test` in a logged-in desktop session.
 
-Run the wording tests with Node.js 24 on macOS or Linux.
+Run the wording tests and the checks that keep the classifier disabled with Node.js 24 on macOS or Linux.
 
 ```sh
-node --test tests/wording.test.js
+node --test tests/wording.test.js tests/authorship-off.test.js
 ```
 
 ## Found a bad edit?

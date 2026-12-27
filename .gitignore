@@ -6,3 +6,10 @@
 *.xcuserstate
 .env
 .env.*
+
+# Local authorship experiments
+/experiments/authorship/private/
+/experiments/authorship/*.jsonl
+/experiments/authorship/*.csv
+/experiments/authorship/*.json
+/experiments/authorship/*.txt
