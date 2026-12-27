@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+stage=$(mktemp -d /private/tmp/folio-build.XXXXXXXX)
+app="$stage/Folio.app"
+echo "$stage"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp src/Info.plist "$app/Contents/"
+cp src/wording.js "$app/Contents/Resources/"
+xcrun --sdk macosx clang -Os -fobjc-arc -mmacosx-version-min=14.0 -framework AppKit -framework JavaScriptCore -framework QuartzCore src/main.m -o "$app/Contents/MacOS/Folio"
+/usr/bin/codesign --force --sign - --timestamp=none "$app"
+/usr/bin/codesign --verify --strict "$app"
+"$app/Contents/MacOS/Folio" --self-test
+mkdir -p build
+( cd "$stage"; /usr/bin/zip -X -q -r Folio-Mac.zip Folio.app )
+cp "$stage/Folio-Mac.zip" build/Folio-Mac.zip
+echo 'Created build/Folio-Mac.zip'
