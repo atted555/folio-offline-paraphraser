@@ -54,3 +54,7 @@ node --test tests/wording.test.js
 ## Found a bad edit?
 
 [Open an issue](https://github.com/laxdrip/folio-mac/issues/new) with a short, fictional sentence, the selected mode, the actual rewrite and the result you expected. Leave private drafts, names and screenshots of personal writing out of public reports.
+
+## License
+
+Folio is available under the [MIT License](LICENSE). Copyright © 2026 laxdrip.
