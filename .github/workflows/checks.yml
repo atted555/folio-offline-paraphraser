@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: node --test tests/wording.test.js tests/authorship-off.test.js
+      - run: node build-web.js
+      - run: node --test tests/*.test.js
 
   native:
     name: Build and test on macOS
@@ -29,3 +30,21 @@ jobs:
           persist-credentials: false
       - run: sh build.sh
       - run: unzip -t build/Folio-Mac.zip
+
+  windows:
+    name: Offline file on Windows (${{ matrix.browser }})
+    runs-on: windows-2025
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node build-web.js
+      - run: node tests/windows-browser.js ${{ matrix.browser }}

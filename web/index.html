@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Folio · Offline writing editor</title>
+<style>
+:root{--paper:#f7f5ef;--card:#fffefa;--ink:#26332c;--fade:#626d63;--line:#dddcd1;--green:#22503d;--tint:#ebf3e8;--rust:#93461e;--gold:#f7e7d2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(1160px,93%);margin:auto;padding:0 0 28px}
+h1,h2,p{margin:0}header,.top,.buttons,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.top,.row,footer{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--line)}
+h1{font:italic bold 37px/1 Georgia,serif;letter-spacing:-2px}
+h1 span{color:#c55f27}
+h2,label{font-size:16px;letter-spacing:-.3px;font-weight:630}
+small,footer,.aside{color:var(--fade);font-size:13px}
+button{font:600 13px system-ui;color:var(--green);background:transparent;border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:10px 14px}
+button:hover{background:var(--tint);border-color:var(--green)}
+button:focus-visible,textarea:focus-visible{outline:3px solid #c77039;outline-offset:1px}
+button.dark{color:var(--card);background:var(--green);border-color:var(--green)}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:2px;background:#e9e8df;border-radius:10px;padding:4px}
+.tabs button{border:none;padding:8px 16px;color:var(--fade)}
+.tabs button[aria-pressed=true]{color:var(--ink);background:var(--card);box-shadow:0 1px 3px #16251d18}
+.top{padding:24px 0 17px}.top p{font:26px/1.15 Georgia,serif;letter-spacing:-.6px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article,dialog{border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--ink);min-width:0}
+article .row{padding:14px 18px}article .row:first-child{border-bottom:1px solid var(--line)}
+textarea{width:100%;resize:vertical;display:block;background:transparent;color:inherit;border:0;padding:18px 20px;font:19px/1.62 Georgia,serif;min-height:200px;height:clamp(240px,34vh,450px)}
+textarea::selection{background:#f9cd96;color:#332313}
+article .row:last-child{border-top:1px solid var(--line);min-height:68px}
+#wordStatus{color:var(--green)}
+#bottom{margin:18px 0 0;padding:0 18px 16px}
+#bottom>.row{padding:14px 0;border:0}
+#items{max-height:340px;overflow:auto}
+#items button,#items label{display:flex;align-items:baseline;gap:12px;text-align:left;background:none;border:none;border-radius:0;border-top:1px solid var(--line);font:14px/1.5 system-ui;letter-spacing:0;color:var(--ink);padding:13px 4px;width:100%;cursor:pointer;overflow-wrap:anywhere}
+#items button:hover,#items label:hover{background:var(--tint)}
+#items b{min-width:137px;color:var(--rust);font-weight:620}
+#items button em{margin-left:auto;color:var(--green);font-style:normal}
+#items small{margin-left:auto}
+#items del{color:var(--rust);text-decoration-color:#cb885d}
+#items ins{text-decoration:none;color:var(--green);background:var(--tint);padding:1px 5px}
+input{accent-color:var(--green);transform:scale(1.2)}
+#meta{padding:9px 0 13px;color:var(--fade);font-size:13px}
+#items p{padding:10px 0;color:var(--fade)}
+footer{margin-top:17px;gap:12px}footer button{border:none;padding:5px}
+dialog{width:min(510px,93%);padding:22px}dialog::backdrop{background:#16281d66}dialog textarea{margin:15px 0;border:1px solid var(--line);border-radius:8px;font-size:17px;height:190px}
+#voiceInfo{padding:10px 0 0}
+@media(max-width:780px){.panes{grid-template-columns:1fr}.top p{font-size:22px}.top{padding-top:17px}.tabs button{padding:10px 12px}.top .tabs{width:100%}.tabs button{flex:auto}textarea{height:205px;font-size:17px}#items button,#items label{flex-wrap:wrap;gap:5px 9px}#items b{width:100%}article .row{padding:12px}#bottom{padding:0 12px 14px}.buttons{gap:8px}button{padding:10px}header{padding:14px 0}#items small{margin:0}#bottom .tabs{width:100%}}
+</style></head>
+<body><main><header><div class="buttons"><h1>Folio<span>.</span></h1><small>Offline editor</small></div><div class="buttons"><button id="voice">My voice</button><button id="clearAll">Clear all</button></div></header>
+<div class="top"><p>Make every word count.</p><div class="tabs" aria-label="Editing style" id="modes"><button>Light</button><button>Natural</button><button>Casual</button></div></div>
+<div class="panes"><article>
+<div class="row"><label for="draft">Original</label><small id="inStats"></small></div>
+<textarea id="draft" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Paste your writing here, or try the example."></textarea>
+<div class="row"><small id="limit">Up to 30,000 characters</small><button id="example">Try example</button><button id="clear" hidden>Clear draft</button></div>
+</article><article>
+<div class="row"><label for="output">Rewrite</label><small id="outStats"></small></div>
+<textarea id="output" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Your editable rewrite will appear here."></textarea>
+<div class="row"><small id="wordStatus" role="status"></small><div class="buttons"><button id="reset" hidden>Reset</button><button id="download" disabled>Save .txt</button><button id="copy" class="dark" disabled>Copy rewrite</button></div></div>
+</article></div>
+<article id="bottom">
+<div class="row"><h2>Writing check</h2><div id="tabs" class="tabs" aria-label="Review"><button>Original</button><button>Rewrite</button><button>Edits</button></div></div>
+<div id="meta" role="status"></div><div id="items"></div></article>
+<footer><span>Style suggestions only. AI detection is off.</span><span>Free under MIT · No uploads or saved history</span></footer>
+<dialog id="sheet" aria-labelledby="vlabel"><label id="vlabel" for="sample">My voice</label>
+<p class="aside" id="voiceInfo">Paste an example to guide spelling and contractions and compare sentence length. Folio keeps it in this tab only.</p>
+<textarea id="sample" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="A paragraph in your own words…"></textarea>
+<div class="row"><button id="remove">Remove sample</button><div class="buttons"><button id="cancel">Cancel</button><button id="use" class="dark">Use sample</button></div></div><p class="aside" id="sampleError" role="status"></p></dialog>
+</main>
+<script>
+/* FOLIO_ENGINE */
+</script>
+<script>
+/* FOLIO_UI */
+</script></body></html>

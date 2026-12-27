@@ -42,3 +42,9 @@ Keep real examples outside the repository and cloud-synced folders. The module w
 2. Reserve independent groups for evaluation. The code rejects overlapping groups and repeated normalized token sequences. It cannot identify all paraphrases. Each class needs at least ten training groups and five holdout groups. These are input checks only. Each split accepts at most 2,000 passages.
 3. Inspect `report.human.wrong` for human passages labeled AI and `report.ai.wrong` for the reverse. Each row also records `total`, `correct` and `inconclusive`. Coverage is the fraction of all holdout passages that received a class label. Report errors and abstentions together, including differences across genres and writer groups.
 4. Evaluate any changes to the cutoff on separate development data. Reserve a fresh, untouched test set for claims about performance. Compare against simpler baselines before considering any app integration.
+
+## Version 0.2 evaluation changes
+
+The source now records coverage, accuracy among decisions, and false positives and false negatives among decisions, both overall and by length. The bands cover 100–199, 200–499 and 500+ recognized words. An empty denominator returns `null`. A false positive means a known human passage was assigned the AI label. Read the count of undecided passages alongside each error rate.
+
+The source also declines a prediction when three or more varying features exceed four training standard deviations from their means. This provisional rule is unvalidated. The report counts these separately from weak signals. No classifier was run, no trained weights are supplied and no accuracy is claimed.

@@ -26,10 +26,15 @@ function run() {
     assert.equal(check.report[label].wrong, 0);
   }
   assert.equal(check.report.coverage, 1);
+  assert.equal(check.report.byLength.short.falsePositiveRateAmongDecisions, 0);
+  assert.equal(check.report.byLength.long.coverage, null);
   // No separation between classes should give undecided results.
   const neutral = rows.map((row, i) => ({ ...fixture(i, 'human'), label: row.label }));
   const unsure = api.fit(neutral.slice(0, 40), neutral.slice(40));
   assert.equal(unsure.report.coverage, 0);
+  assert.equal(unsure.report.accuracyAmongDecisions, null);
+  assert.equal(unsure.report.falsePositiveRateAmongDecisions, null);
+  assert.equal(unsure.report.abstentions.weakSignal, 20);
   assert.equal(unsure.predict(fixture(70, 'human').text).label, 'inconclusive');
   assert.throws(() => api.fit(train, [{ ...heldOut[0], group: train[0].group }, ...heldOut.slice(1)]), /group overlap/);
   assert.throws(() => api.fit(train, [{ ...heldOut[0], text: train[0].text.toUpperCase() }, ...heldOut.slice(1)]), /duplicate/);

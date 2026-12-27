@@ -21,7 +21,14 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 @property(copy) NSArray *changes;
 @property(copy) NSString *voiceText,*hint;
 @property(strong) NSMutableIndexSet *blocked;
-@property BOOL custom;
+@property BOOL custom,capped;
+@property(strong) NSView *checkPage;
+@property(strong) NSTextView *preview;
+@property(strong) NSTextField *stats,*pace,*finding,*advice;
+@property(strong) NSButton *checkButton,*prevHit,*nextHit,*goHit;
+@property(strong) NSSegmentedControl *checkTabs;
+@property(copy) NSArray *hits;
+@property NSUInteger hit;
 @end
 
 @implementation Sheet
@@ -102,8 +109,11 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     logo.symbolConfiguration=[NSImageSymbolConfiguration configurationWithPointSize:18 weight:NSFontWeightSemibold];
     logo.contentTintColor=NSColor.systemOrangeColor;[v addSubview:logo];
     [self label:@"Folio" frame:NSMakeRect(46,11,62,28) size:20 weight:NSFontWeightBold parent:v];
-    NSTextField *offline=[self label:@"Offline" frame:NSMakeRect(105,17,65,18) size:12 weight:NSFontWeightMedium parent:v];
+    NSTextField *offline=[self label:@"Offline" frame:NSMakeRect(103,17,52,18) size:12 weight:NSFontWeightMedium parent:v];
     offline.textColor=NSColor.secondaryLabelColor;offline.toolTip=@"No uploads, AI model, clipboard monitoring or saved draft history.";
+    self.checkButton=[self button:@"Check" frame:NSMakeRect(158,10,86,30) action:@selector(showCheck:) parent:v];
+    self.checkButton.toolTip=@"Review wording and sentence patterns (⇧⌘K)";
+    self.checkButton.keyEquivalent=@"k";self.checkButton.keyEquivalentModifierMask=NSEventModifierFlagShift|NSEventModifierFlagCommand;
     self.voiceButton=[self button:@"My voice" frame:NSMakeRect(244,10,95,30) action:@selector(showVoice:) parent:v];
     [self link:@"Quit" frame:NSMakeRect(350,12,52,26) action:@selector(quit:) parent:v];
     [self label:@"Original" frame:NSMakeRect(19,57,77,19) size:13 weight:NSFontWeightSemibold parent:v];
@@ -140,8 +150,114 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     self.voiceNote.textColor=NSColor.secondaryLabelColor;
     [self link:@"Remove sample" frame:NSMakeRect(13,483,124,28) action:@selector(removeVoice:) parent:v];
     [self button:@"Use sample" frame:NSMakeRect(270,478,136,36) action:@selector(useVoice:) parent:v];
+    [self buildCheckPage:root];
     [self refresh];
 }
+
+- (void)buildCheckPage:(Surface *)root {
+    self.checkPage=[[Surface alloc] initWithFrame:root.bounds];
+    [root addSubview:self.checkPage];self.checkPage.hidden=YES;
+    NSView *v=self.checkPage;
+    [self label:@"Writing check" frame:NSMakeRect(18,14,245,29) size:21 weight:NSFontWeightBold parent:v];
+    [self link:@"Done" frame:NSMakeRect(337,14,68,29) action:@selector(closeCheck:) parent:v];
+    self.checkTabs=[NSSegmentedControl segmentedControlWithLabels:@[@"Original",@"Rewrite"] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(selectCheck:)];
+    self.checkTabs.frame=NSMakeRect(16,53,388,30);self.checkTabs.segmentDistribution=NSSegmentDistributionFillEqually;
+    [v addSubview:self.checkTabs];
+    self.stats=[self label:@"" frame:NSMakeRect(19,94,383,20) size:13 weight:NSFontWeightSemibold parent:v];
+    self.pace=[self label:@"" frame:NSMakeRect(19,117,383,18) size:12 weight:NSFontWeightRegular parent:v];
+    self.pace.textColor=NSColor.secondaryLabelColor;
+    self.preview=[self editor:@"Selected passage" frame:NSMakeRect(18,145,384,161) parent:v];
+    self.preview.editable=NO;self.preview.selectable=YES;
+    self.finding=[self label:@"" frame:NSMakeRect(19,318,382,24) size:15 weight:NSFontWeightSemibold parent:v];
+    self.advice=[self label:@"" frame:NSMakeRect(19,346,382,50) size:13 weight:NSFontWeightRegular parent:v];
+    self.advice.maximumNumberOfLines=3;self.advice.cell.wraps=YES;self.advice.lineBreakMode=NSLineBreakByWordWrapping;
+    self.prevHit=[self button:@"Previous" frame:NSMakeRect(12,407,105,32) action:@selector(stepHit:) parent:v];
+    self.nextHit=[self button:@"Next" frame:NSMakeRect(117,407,81,32) action:@selector(stepHit:) parent:v];
+    self.goHit=[self button:@"Go to text" frame:NSMakeRect(271,405,136,36) action:@selector(jumpHit:) parent:v];
+    self.goHit.bezelColor=NSColor.controlAccentColor;
+    NSTextField *guide=[self label:@"These are style suggestions. Folio can’t determine who wrote a passage. AI detection is off." frame:NSMakeRect(19,458,382,52) size:12 weight:NSFontWeightRegular parent:v];
+    guide.maximumNumberOfLines=3;guide.cell.wraps=YES;guide.lineBreakMode=NSLineBreakByWordWrapping;
+    guide.textColor=NSColor.secondaryLabelColor;
+}
+- (NSDictionary *)reviewText:(NSString *)text {
+    if(text.length>MaxDraft)return nil;
+    self.engine.exception=nil;
+    JSValue *value=[self.engine[@"folioReview"] callWithArguments:@[text,self.voiceText?:@""]];
+    if(self.engine.exception || !value.isObject)return nil;
+    NSDictionary *data=[value toDictionary];
+    if(![data[@"findings"] isKindOfClass:NSArray.class])return nil;
+    for(NSDictionary *note in data[@"findings"]){
+        NSUInteger a=[note[@"start"] unsignedIntegerValue],b=[note[@"end"] unsignedIntegerValue];
+        if(b<=a||b>text.length)return nil;
+    }
+    return data;
+}
+- (NSRange)hitRange {
+    if(self.hit>=self.hits.count)return NSMakeRange(0,0);
+    NSDictionary *note=self.hits[self.hit];
+    NSUInteger start=[note[@"start"] unsignedIntegerValue];
+    return NSMakeRange(start,[note[@"end"] unsignedIntegerValue]-start);
+}
+- (void)drawHit {
+    [self clearHighlights:self.preview];
+    self.prevHit.enabled=self.hit>0;self.nextHit.enabled=self.hit+1<self.hits.count;
+    self.goHit.enabled=self.hits.count>0;
+    if(!self.hits.count){
+        self.finding.stringValue=@"No matching patterns";
+        self.advice.stringValue=@"Read it aloud and check your facts. These rules cover only a few writing patterns.";
+        [self.preview scrollRangeToVisible:NSMakeRange(0,0)];return;
+    }
+    NSDictionary *note=self.hits[self.hit];
+    self.finding.stringValue=[NSString stringWithFormat:@"%lu of %lu%@   ·   %@",(unsigned long)self.hit+1,(unsigned long)self.hits.count,self.capped?@"+":@"",note[@"title"]];
+    self.advice.stringValue=note[@"tip"];
+    NSRange range=[self hitRange];
+    [self.preview.layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName value:[NSColor.systemOrangeColor colorWithAlphaComponent:.35] forCharacterRange:range];
+    [self.preview scrollRangeToVisible:range];
+}
+- (void)stepHit:(NSButton *)sender {
+    if(sender==self.prevHit && self.hit)self.hit--;
+    if(sender==self.nextHit && self.hit+1<self.hits.count)self.hit++;
+    [self drawHit];
+}
+- (void)selectCheck:(id)sender {
+    NSTextView *active=self.checkTabs.selectedSegment==0?self.source:self.result;
+    NSTextView *other=active==self.source?self.result:self.source;
+    NSDictionary *r=[self reviewText:active.string],*alt=[self reviewText:other.string];
+    self.hits=r[@"findings"];self.hit=0;self.capped=[r[@"truncated"] boolValue];
+    self.preview.string=r?active.string:@"";
+    [self drawHit];
+    if(!r){
+        self.stats.stringValue=@"Check unavailable";self.pace.stringValue=@"";
+        self.finding.stringValue=@"Try a shorter section";self.advice.stringValue=@"Use up to 30,000 characters.";return;
+    }
+    NSInteger delta=[r[@"words"] integerValue]-[alt[@"words"] integerValue];
+    NSString *diff=active==self.result&&alt?[NSString stringWithFormat:@"    ·    %+ld vs original",(long)delta]:@"";
+    self.stats.stringValue=[NSString stringWithFormat:@"%@ words    ·    %@ sentences%@",r[@"words"],r[@"sentences"],diff];
+    NSString *voice=[r[@"samplePace"] integerValue]>0?[NSString stringWithFormat:@"    ·    Your sample %@",r[@"samplePace"]]:@"";
+    self.pace.stringValue=[NSString stringWithFormat:@"Words per sentence    ·    Avg %@    ·    Longest %@%@",r[@"pace"],r[@"longest"],voice];
+}
+- (void)showCheck:(id)sender {
+    if(!self.result.editable && self.source.string.length)[self refresh];
+    if(!self.source.string.length||self.source.string.length>MaxDraft)return;
+    self.mainPage.hidden=YES;self.checkPage.hidden=NO;
+    self.checkTabs.selectedSegment=0;
+    [self.checkTabs setEnabled:self.result.string.length>0 forSegment:1];
+    [self selectCheck:nil];
+    [self.checkTabs.window makeFirstResponder:self.checkTabs];
+}
+- (void)closeCheck:(id)sender {
+    self.preview.string=@"";self.hits=@[];self.hit=0;
+    self.checkPage.hidden=YES;self.mainPage.hidden=NO;
+    [self.source.window makeFirstResponder:self.source];
+}
+- (void)jumpHit:(id)sender {
+    NSTextView *dest=self.checkTabs.selectedSegment==0?self.source:self.result;
+    NSRange r=[self hitRange];[self closeCheck:nil];
+    if(r.length && NSMaxRange(r)<=dest.string.length){
+        [dest.window makeFirstResponder:dest];[dest setSelectedRange:r];[dest scrollRangeToVisible:r];
+    }
+}
+
 - (void)resetNotice {
     self.notice.stringValue=self.hint.length?self.hint:(self.changes.count?@"Highlighted words changed. Check the meaning before copying.":@"No matching phrases. You can edit the rewrite directly.");
     if(self.changes.count>=240)self.notice.stringValue=@"Showing the first 240 edits. Try a shorter section for a full review.";
@@ -154,6 +270,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     NSString *s=self.source.string;
     self.review.title=@"Review edits";self.custom=NO;self.sendToClipboard.title=@"Copy rewrite";
     self.blocked=[NSMutableIndexSet indexSet];self.changes=@[];self.hint=@"";
+    self.checkButton.enabled=s.length>0 && s.length<=MaxDraft;
     self.sample.hidden=s.length>0;self.result.string=@"";self.review.enabled=NO;
     self.result.editable=NO;self.sendToClipboard.enabled=NO;self.status.stringValue=@"";self.count.stringValue=@"";
     [self clearHighlights:self.source];
@@ -191,6 +308,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 }
 - (void)textDidChange:(NSNotification *)notification {
     if(notification.object==self.source){
+        self.checkButton.enabled=self.source.string.length>0 && self.source.string.length<=MaxDraft;
         self.review.enabled=NO;self.sendToClipboard.enabled=NO;self.result.editable=NO;
         self.result.string=@"";self.notice.stringValue=@"";
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refresh) object:nil];
@@ -256,7 +374,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
         NSString *label=[NSString stringWithFormat:@"%@  →  %@",e[@"before"],e[@"after"]];
         if(label.length>58)label=[@"…" stringByAppendingString:[label substringFromIndex:label.length-55]];
         NSMenuItem *item=[menu addItemWithTitle:label action:@selector(toggleEdit:) keyEquivalent:@""];
-        item.tag=i;item.target=self;item.state=[self.blocked containsIndex:i++]?NSControlStateValueOff:NSControlStateValueOn;
+        item.toolTip=e[@"reason"];item.tag=i;item.target=self;item.state=[self.blocked containsIndex:i++]?NSControlStateValueOff:NSControlStateValueOn;
     }
     [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,self.review.bounds.size.height) inView:self.review];
 }
@@ -272,6 +390,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 }
 - (void)popoverDidClose:(NSNotification *)notification {
     if(!self.voicePage.hidden)[self cancelVoice:nil];
+    if(!self.checkPage.hidden)[self closeCheck:nil];
     self.sendToClipboard.title=@"Copy rewrite";
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible {
@@ -325,7 +444,12 @@ static int checkEngine(Sheet *app){
         if(![out isEqualToString:c[3]])return code;
         code++;
     }
-    puts("Five native engine tests passed.");return 0;
+    NSDictionary *notes=[app reviewText:@"💡 This is a game-changer. We tried."];
+    NSDictionary *first=[notes[@"findings"] firstObject];
+    if(![first[@"title"] isEqual:@"Broad claim"] || [notes[@"sentences"] intValue]!=2)return 9;
+    if(![[app reviewText:@"“A game-changer.”"][@"findings"] isEqual:@[]])return 10;
+    if([app reviewText:[@"x" stringByPaddingToLength:30001 withString:@"x" startingAtIndex:0]])return 11;
+    puts("Eight native engine checks passed.");return 0;
 }
 static int checks(Sheet *app){
     if(![app loadEngine])return 1;
@@ -339,6 +463,14 @@ static int checks(Sheet *app){
     app.voice.string=@"I don't like that colour.";[app useVoice:nil];
     if(![app.result.string isEqualToString:@"💡 I don't like this colour. “In order to.” $12.00"])return 5;
     [app clearAll:nil];if(app.source.string.length||app.result.string.length||app.voiceText.length||app.sendToClipboard.enabled)return 6;
+    [app example:nil];[app showCheck:nil];
+    if(app.checkPage.hidden || !app.mainPage.hidden || !app.hits.count)return 7;
+    [app jumpHit:nil];if(!app.source.selectedRange.length || app.preview.string.length)return 8;
+    app.result.string=@"This is a game-changer.";app.custom=YES;
+    [app showCheck:nil];app.checkTabs.selectedSegment=1;[app selectCheck:nil];
+    if(app.hits.count!=1 || !app.custom)return 9;
+    [app jumpHit:nil];if(![[app.result.string substringWithRange:app.result.selectedRange] isEqual:@"game-changer"])return 10;
+    [app clearAll:nil];if(app.preview.string.length || app.hits.count || app.checkButton.enabled)return 11;
     puts("Native tests passed. No clipboard access.");return 0;
 }
 int main(int argc,const char *argv[]){

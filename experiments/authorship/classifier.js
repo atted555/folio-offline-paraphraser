@@ -30,6 +30,7 @@ function extract(text) {
   }
   return {
     key: words.join(' '),
+    lengthBand: n<200?'short':n<500?'medium':'long',
     vector: [
       pace, deviation(lengths, pace) / pace,
       new Set(starts).size / starts.length, mean(diversity),
@@ -57,11 +58,11 @@ function prepare(training, holdout) {
       if (isTraining) trainedGroups.add(group);
       else if (trainedGroups.has(group)) throw new Error('Training and test group overlap');
       groups[row.label].add(group);
-      const { key, vector, reason } = extract(row.text);
+      const { key, vector, reason, lengthBand } = extract(row.text);
       if (reason) throw new Error('Unusable example: ' + reason);
       if (seen.has(key)) throw new Error('Normalized duplicate example');
       seen.add(key);
-      return { x: vector, y: Number(row.label === 'ai') };
+      return { x: vector, y: Number(row.label === 'ai'), lengthBand };
     });
     if (labels.some(label => groups[label].size < (isTraining ? 10 : 5))) {
       throw new Error('Too few independent groups for one or both labels');
@@ -103,11 +104,16 @@ function learn(rows) {
 
 function decide(model, vector) {
   let score = model.bias;
+  let extreme = 0;
   for (let j = 0; j < vector.length; j++) {
     if (model.scale[j] < 1e-8) continue;
     const z = (vector[j] - model.center[j]) / model.scale[j];
+    if (Math.abs(z)>4) extreme++;
     score += model.weights[j] * clipping(z);
   }
+  // Avoid a confident label for passages far outside the training examples.
+  // This heuristic and the margin below both need independent validation.
+  if (extreme >= 3) return { label: 'inconclusive', reason: 'outside-training-range' };
   // Provisional margin for abstention. This requires independent validation.
   if (!Number.isFinite(score) || Math.abs(score) < 1) {
     return { label: 'inconclusive', reason: 'weak-signal' };
@@ -117,21 +123,36 @@ function decide(model, vector) {
 
 function evaluate(model, rows) {
   const counts = () => ({ total: 0, correct: 0, wrong: 0, inconclusive: 0 });
-  const report = { human: counts(), ai: counts() };
-  let classified = 0;
-  for (const { x, y } of rows) {
+  const table = () => ({ human: counts(), ai: counts() });
+  const report = table();
+  const byLength = { short: table(), medium: table(), long: table() };
+  const abstentions = { weakSignal: 0, outsideTrainingRange: 0 };
+  for (const { x, y, lengthBand } of rows) {
     const actual = labels[y];
-    const result = decide(model, x).label;
-    const bucket = report[actual];
-    bucket.total++;
-    if (result === 'inconclusive') bucket.inconclusive++;
-    else {
-      classified++;
-      bucket[result === actual ? 'correct' : 'wrong']++;
+    const { label, reason } = decide(model, x);
+    const outcome = label === 'inconclusive' ? 'inconclusive' :
+      label === actual ? 'correct' : 'wrong';
+    if (reason === 'weak-signal') abstentions.weakSignal++;
+    if (reason === 'outside-training-range') abstentions.outsideTrainingRange++;
+    for (const group of [report, byLength[lengthBand]]) {
+      group[actual].total++;
+      group[actual][outcome]++;
     }
   }
-  report.coverage = classified / rows.length;
-  return report;
+  function summarize(group) {
+    const { human, ai } = group;
+    const total = human.total + ai.total;
+    const classified = total - human.inconclusive - ai.inconclusive;
+    const decidedHumans = human.total - human.inconclusive;
+    const decidedAI = ai.total - ai.inconclusive;
+    // null keeps empty buckets and abstentions distinct from zero errors.
+    group.coverage = total ? classified / total : null;
+    group.accuracyAmongDecisions = classified ? (human.correct+ai.correct)/classified : null;
+    group.falsePositiveRateAmongDecisions = decidedHumans ? human.wrong/decidedHumans : null;
+    group.falseNegativeRateAmongDecisions = decidedAI ? ai.wrong/decidedAI : null;
+  }
+  for (const group of [report, ...Object.values(byLength)]) summarize(group);
+  return { ...report, byLength, abstentions };
 }
 
 function experiment(model, report) {

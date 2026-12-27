@@ -1,0 +1,54 @@
+name: Report a bad edit
+description: Show a wording suggestion that changed your meaning or made a sentence worse.
+title: "[Wording] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Use one short, invented sentence. Leave out names, links, screenshots, real drafts and personal details.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Mac menu bar
+        - Offline browser file
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Editing mode
+      options:
+        - Light
+        - Natural
+        - Casual
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Fictional sentence
+      placeholder: "We often walk to the pier."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What did Folio suggest?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should it say instead?
+      description: Explain the difference in meaning, if any.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I used an invented example and removed all personal details.
+          required: true

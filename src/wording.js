@@ -16,6 +16,31 @@ const Writing = (() => {
   }
 
   const rules=[
+    ['for the purpose of','for'],['took into consideration','considered'],
+
+    ['in the near future','soon'],
+    ['at the present moment','now'],['in the process of trying to','trying to'],
+    ['came to an agreement','agreed'],['reached an agreement','agreed'],
+    ['gave an explanation of','explained'],['give an explanation of','explain'],
+    ['make an attempt to','try to'],['made an attempt to','tried to'],
+    ['on a monthly basis','monthly'],['on an annual basis','annually'],
+    ['in the vicinity of','near'],
+    ['in the direction of','toward'],
+    ['make a comparison between','compare'],['made a comparison between','compared'],
+    ['as a consequence of the fact that','because'],
+
+    ['the question as to whether','the question of whether'],
+    ['because of the fact that','because'],['has a preference for','prefers'],
+
+    ['is dependent on','depends on'],['are dependent on','depend on'],
+    ['with the intention of','with the aim of'],['in the final analysis','in the end'],
+    ['a period of time','a period'],['for a period of','for'],['in the course of','during'],
+    ['in advance of','before'],['in a large number of cases','often'],
+    ['for the simple reason that','because'],['at this moment in time','now'],
+    ['at the conclusion of','at the end of'],
+    ['come to a decision','decide'],['came to a decision','decided'],
+    ['during the time that','while'],['at the time when','when'],['a number of different','several'],
+    ['have the opportunity to','have a chance to'],['on the grounds that','because'],
     ['in order to','to'],
     ['due to the fact that','because'],
     ['in spite of the fact that','although'],
@@ -81,7 +106,7 @@ const Writing = (() => {
 
 
   const mild=new Set(['in order to','due to the fact that','at this point in time','at the present time','made the decision to','make the decision to','on a daily basis','on a weekly basis','each and every','in the event that','make use of','made use of','making use of','makes use of','utilize','utilizes','utilized','utilizing','during the course of','at a later date','in order for','prior to','subsequent to']);
-  const intro=/^(?:(?:in today['’]s (?:fast[- ]paced|rapidly (?:evolving|changing)|ever[- ]changing|modern|digital)(?: digital)? (?:world|society|landscape|age)|at the end of the day|as a matter of fact|in conclusion|needless to say|first and foremost|it is worth mentioning that|to sum up|moreover|furthermore|additionally|in summary|in this day and age),[ \t]+|(?:it(?: is|['’]s) (?:important|essential|crucial) to (?:note|remember|recognize|understand|acknowledge) that|it(?: is|['’]s) worth (?:noting|mentioning) that|it should be noted that|it goes without saying that|one thing to keep in mind is that|it is often the case that)[ \t]+)/i;
+  const intro=/^(?:(?:in today['’]s (?:fast[- ]paced|rapidly (?:evolving|changing)|ever[- ]changing|modern|digital)(?: digital)? (?:world|society|landscape|age)|at the end of the day|as a matter of fact|in conclusion|needless to say|first and foremost|it is worth mentioning that|to sum up|moreover|furthermore|additionally|in summary|in this day and age),[ \t]+|(?:it(?: is|['’]s) (?:important|essential|crucial) to (?:note|remember|recognize|understand|acknowledge) that|it(?: is|['’]s) worth (?:noting|mentioning) that|it should be noted that|it goes without saying that|one thing to keep in mind is that)[ \t]+)/i;
   const escape=s=>s.replace(/[.*+?^$()|[\]\\]/g,'\\$&');
   function edit(text, level=1, sample=''){
     const p=profile(sample), guarded=spans(text);
@@ -96,14 +121,14 @@ const Writing = (() => {
     if(p.spelling) for(const [us,uk] of spell) p.spelling==='UK'?entries.set(us,uk):entries.set(uk,us);
     const re=new RegExp('\\b(?:'+[...entries.keys()].sort((a,b)=>b.length-a.length).map(escape).join('|')+')\\b','gi');
     const changes=[];
-    function add(start,end,after) {
+    function add(start,end,after,reason='Shorter wording') {
       if(end<=start || changes.length>=240)return;
       let lo=0,hi=guarded.length;
       while(lo<hi){const k=(lo+hi)>>1;if(guarded[k][1]<=start)lo=k+1;else hi=k;}
       if(guarded[lo] && guarded[lo][0]<end)return;
       if(changes.some(e=>start<e.end&&end>e.start))return;
       const before=text.slice(start,end);
-      if(before!==after)changes.push({start,end,before,after});
+      if(before!==after)changes.push({start,end,before,after,reason});
     }
     if(level>0){
       for(const m of text.matchAll(/(?:^|[.!?][ \t]+|\n[ \t]*)(?=[A-Za-z])/gm)){
@@ -124,7 +149,7 @@ const Writing = (() => {
         if(phrase&&phrase.index===0&&canEdit(phrase[0],after.slice(phrase[0].length))){
           first=phrase[0];rewrite=cap(entries.get(first.toLowerCase()));
         }
-        add(start,start+n+first.length,rewrite);
+        add(start,start+n+first.length,rewrite,'Start with the main point');
         if(changes.length>=240)break;
       }
     }
@@ -139,10 +164,10 @@ const Writing = (() => {
     for(const m of text.matchAll(re)){
       if(changes.length>=240)break;
       const end=m.index+m[0].length;
-      if(canEdit(m[0],text.slice(end,end+35)))add(m.index,end,adapt(m[0],entries.get(m[0].toLowerCase())));
+      if(canEdit(m[0],text.slice(end,end+35)))add(m.index,end,adapt(m[0],entries.get(m[0].toLowerCase())),/[’']/.test(m[0]+entries.get(m[0].toLowerCase()))?'Contraction preference':spell.some(pair=>pair.includes(m[0].toLowerCase()))?'Sample spelling':'Shorter wording');
     }
-    for(const m of text.matchAll(/\b(the|a|to|and|of|in|for|on|with|from|this|is)[ \t]+\1\b/gi)){
-      if(changes.length>=240)break;add(m.index,m.index+m[0].length,m[1]);
+    for(const m of text.matchAll(/\b(the|a|to|and|of|in|for|on|with|from|this)[ \t]+\1\b/gi)){
+      if(changes.length>=240)break;add(m.index,m.index+m[0].length,m[1],'Repeated word');
     }
     changes.sort((a,b)=>a.start-b.start);
     let hint='';
@@ -151,7 +176,53 @@ const Writing = (() => {
     else if(text.split(/[.!?\n]+/).some(s=>words(s).length>38))hint='Try splitting the longest sentence where the idea changes.';
     return {changes,count:words(text).length,hint};
   }
-  return {edit,profile};
+
+  // Label observable patterns only. UTF-16 positions match AppKit and DOM ranges.
+  function review(text, sample=''){
+    const count=words(text).length, findings=[];
+    const masked=text.replace(protectedRE,m=>m.replace(/[^\n]/g,' '));
+    let longest=0,total=0,cursor=0,prev='',repeat=0,truncated=false;
+    function note(start,end,title,tip) {
+      if(start<0 || end<=start || end>text.length)return;
+      if(findings.length>=80){truncated=true;return;}
+      findings.push({start,end,title,tip});
+    }
+    function sentence(stop) {
+      let start=cursor;
+      cursor=stop;
+      while(start<stop && /\s/.test(text[start]))start++;
+      while(stop>start && /\s/.test(text[stop-1]))stop--;
+      if(stop===start)return;
+      const line=text.slice(start,stop), len=words(line).length;
+      if(!len)return;
+      total++; longest=Math.max(longest,len);
+      const plain=masked.slice(start,stop);
+      if(!words(plain).length){prev='';repeat=0;return;}
+      const broad=/\b(?:game[- ]changer|a testament to|unlock the potential|seamlessly|cutting[- ]edge|revolutionary|multifaceted|transformative|ever[- ]evolving|groundbreaking|revolutionize|robust|innovative|profound impact|pivotal role|crucial role|unprecedented)\b/i.exec(plain);
+      if(broad)note(start+broad.index,start+broad.index+broad[0].length,'Broad claim','What changed, and for whom? Try a specific result or example.');
+      const opening=intro.exec(plain);
+      if(opening)note(start,start+opening[0].trimEnd().length,'Lead-in','Try starting with the main point. Keep the transition if it connects two ideas.');
+      const first=/^([a-z]+[ \t]+[a-z]+)\b/i.exec(plain);
+      const phrase=first?first[1].toLowerCase().replace(/[ \t]+/g,' '):'';
+      repeat=phrase && phrase===prev ? repeat+1 : 1;
+      if(repeat===3)note(start,start+first[1].length,'Repeated opening','Three sentences start the same way. Keep the rhythm if it is deliberate.');
+      prev=phrase;
+      const filler=/\b(?:in order to|due to the fact that|at this point in time|for the purpose of|because of the fact that|made the decision to|take into consideration|on a daily basis|in the event that)\b/i.exec(plain);
+      if(filler)note(start+filler.index,start+filler.index+filler[0].length,'Wordy phrase','Try a shorter verb or connector. Check that the meaning stays intact.');
+      if(len>=32)note(start,stop,'Long sentence',len+' words. Look for a second idea you could give its own sentence.');
+    }
+    for(const end of text.matchAll(/[.!?]+(?:[’”"')\]]+)?(?=\s|$)|\n+/g)){
+      if(end[0]==='.' && end.index+1<text.length && /\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St|e\.g|i\.e)$/i.test(text.slice(Math.max(0,end.index-6),end.index)))continue;
+      sentence(end.index+end[0].length);
+      if(end[0].includes('\n\n')){prev='';repeat=0;}
+    }
+    sentence(text.length);
+    const pace=total?Math.round(count/total):0;
+    return {words:count,sentences:total,pace,longest,findings,truncated,
+      samplePace:sample.trim()?review(sample).pace:0};
+  }
+  return {edit,profile,review};
 })();
+function folioReview(text,sample){return Writing.review(text,sample);}
 function folioEdit(text,level,sample){return Writing.edit(text,level,sample);}
 if(typeof module!=='undefined')module.exports=Writing;
