@@ -11,15 +11,82 @@ function node(tag,value,parent=items){
 }
 function active(list,index){list.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));}
 function lengthText(r){return r.words+' word'+(r.words===1?'':'s')+' · '+r.sentences+' sentence'+(r.sentences===1?'':'s');}
+let goal=0;
+function updateGoal(count){
+  const area=$('targetNote');
+  $('unfit').hidden=!goal;
+  area.setAttribute('data-over',String(!!goal&&count>goal));
+  area.textContent=!goal?'':count==null?'Target of '+goal+' words':
+    count<=goal?count+' of '+goal+' words · Within limit':
+    (count-goal)+' over · Try trimming a long sentence. Nothing was cut off.';
+}
+function stylePanel(a,b){
+  const s=a.style,t=b.style,r=s.reference;
+  $('styleRows').replaceChildren();
+  const count=key=>[s[key],t[key],r?.[key]];
+  const stats=[
+    ['Words',...count('words')],['Words per sentence',...count('pace')],
+    ['Long words (%)',...count('longWords')],['Transitions per 100 words',...count('transitions')],
+    ['Punctuation per 100 words',...count('punctuation')],
+    ['Approx. US grade',a.grade,b.grade,voice?Writing.review(voice).grade:null],
+    ['Spelling',...count('spelling')],['Verb forms',...count('contractions').map(x=>x==='short'?'Short':x==='full'?'Full':'')]
+  ];
+  for(const [label,...values] of stats){
+    const row=node('tr','',$('styleRows'));
+    node('th',label,row).setAttribute('scope','row');
+    for(const value of values)node('td',value===0?'0':value==null||value===''?'—':String(value),row);
+  }
+  $('voiceSummary').textContent=r?s.samples+' sample paragraph'+(s.samples===1?'':'s')+' · '+r.words+' words':'Add a paragraph or two under My voice to compare your style.';
+  $('advice').textContent=s.advice.join(' ')||(r?'The original is close to your samples on the measures checked.':'');
+}
+function clearStats(){
+  $('styleRows').replaceChildren();$('advice').textContent='';
+  $('voiceSummary').textContent='Start with a draft to compare your writing.';
+  updateGoal(null);
+}
+$('fit').onclick=()=>{
+  const value=$('targetWords').value.trim();
+  const next=value===''?0:Number(value);
+  if((value && (!Number.isInteger(next)||next<1||next>30000))||$('targetWords').validity?.badInput){
+    $('targetNote').textContent='Choose a whole number from 1 to 30,000.';return;
+  }
+  if(next!==goal && approve()){goal=next;refresh();}
+  else $('targetWords').value=goal?String(goal):'';
+};
+$('targetWords').onkeydown=e=>{if(e.key==='Enter')$('fit').click();};
+$('unfit').onclick=()=>{$('targetWords').value='';$('fit').click();};
+const night=typeof matchMedia==='function'?matchMedia('(prefers-color-scheme: dark)'):null;
+function theme(){
+  const mode=$('theme').value;
+  document.documentElement?.setAttribute('data-theme',mode==='system'?(night?.matches?'night':'paper'):mode);
+}
+$('theme').onchange=theme;night?.addEventListener('change',theme);theme();
+$('importFile').onclick=()=>$('openFile').click();
+$('openFile').onchange=async()=>{
+  const f=$('openFile').files[0],v=version;
+  $('openFile').value='';$('ioError').textContent='';
+  if(!f)return;
+  if(!/\.(txt|md|markdown)$/i.test(f.name)||f.size>120000){
+    $('ioError').textContent='Use a UTF-8 .txt or .md file up to 30,000 characters.';return;
+  }
+  try{
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer()).replace(/\r\n?/g,'\n');
+    if(v!==version)return;
+    if(!text.trim()||text.length>30000||text.includes('\0'))throw Error();
+    if(original.value&&!window.confirm('Replace the current draft and rewrite with this file?'))return;
+    original.value=text;tab=0;refresh();original.focus();
+  }catch{if(v===version)$('ioError').textContent='Could not open this file. Choose UTF-8 text up to 30,000 characters.';}
+};
 function review(){
   if(!original.value || original.value.length>30000 || rewrite.value.length>30000) return;
   active(tabs,tab);
   const a=Writing.review(original.value,voice), b=Writing.review(rewrite.value,voice);
   const diff=b.words-a.words;
-  $('inStats').textContent=lengthText(a);
-  $('outStats').textContent=lengthText(b);
+  stylePanel(a,b);updateGoal(b.words);
+  $('inStats').textContent=lengthText(a)+(a.grade===null?'':' · Grade ~'+a.grade);
+  $('outStats').textContent=lengthText(b)+(b.grade===null?'':' · Grade ~'+b.grade);
   $('wordStatus').textContent=(diff===0?'Same word count':Math.abs(diff)+' word'+(Math.abs(diff)===1?'':'s')+(diff<0?' shorter':' longer'));
-  $('copy').disabled=$('download').disabled=!rewrite.value;
+  $('copy').disabled=$('download').disabled=$('saveMD').disabled=!rewrite.value;
   $('reset').hidden=!manual;
   items.replaceChildren();
   if(tab===2){
@@ -62,9 +129,9 @@ function apply(){
   rewrite.value=text;manual=false;review();
 }
 function blank(){
-  clearTimeout(timer);version++;off.clear();manual=false;changes=[];
+  clearStats();$('ioError').textContent='';clearTimeout(timer);version++;off.clear();manual=false;changes=[];
   items.replaceChildren();rewrite.value='';rewrite.disabled=true;
-  $('reset').hidden=true;$('copy').disabled=$('download').disabled=true;
+  $('reset').hidden=true;$('copy').disabled=$('download').disabled=$('saveMD').disabled=true;
   for(const id of ['wordStatus','inStats','outStats','meta'])$(id).textContent='';
   $('example').hidden=!!original.value;$('clear').hidden=!original.value;
   $('limit').textContent=original.value.length?original.value.length.toLocaleString()+' / 30,000':'Up to 30,000 characters';
@@ -73,7 +140,7 @@ function refresh(){
   blank();active(modes,level);active(tabs,tab);
   if(!original.value.trim()){$('meta').textContent='Start with a draft to review wording, repetition and sentence length.';return;}
   if(original.value.length>30000){$('meta').textContent='Use a shorter section. Your original is unchanged.';return;}
-  changes=Writing.edit(original.value,level,voice).changes;
+  changes=Writing.edit(original.value,level,voice,goal).changes;
   rewrite.disabled=false;apply();
 }
 function approve(){return !manual||window.confirm('Regenerate the rewrite? This replaces your manual edits.');}
@@ -81,10 +148,10 @@ original.onbeforeinput=e=>{if(manual&&!approve())e.preventDefault();};
 original.oninput=()=>{blank();timer=setTimeout(refresh,130);};
 rewrite.oninput=()=>{
   version++;manual=true;clearTimeout(timer);items.replaceChildren();
-  $('copy').disabled=$('download').disabled=!rewrite.value;
+  $('copy').disabled=$('download').disabled=$('saveMD').disabled=!rewrite.value;
   $('reset').hidden=false;
   if(rewrite.value.length>30000){
-    $('meta').textContent='Shorten the rewrite to 30,000 characters to check it.';
+    clearStats();$('meta').textContent='Shorten the rewrite to 30,000 characters to check it.';
     $('outStats').textContent='';$('wordStatus').textContent='Manually edited';return;
   }
   timer=setTimeout(review,120);
@@ -106,7 +173,7 @@ function useSample(value) {
 $('use').onclick=()=>useSample($('sample').value.trim());
 $('remove').onclick=()=>useSample('');
 $('clear').onclick=()=>{original.value='';tab=0;refresh();original.focus();};
-$('clearAll').onclick=()=>{voice='';$('sample').value='';$('voice').textContent='My voice';$('clear').click();};
+$('clearAll').onclick=()=>{goal=0;$('targetWords').value='';voice='';$('sample').value='';$('voice').textContent='My voice';$('clear').click();};
 $('copy').onclick=async()=>{
   const v=version;
   try{
@@ -117,10 +184,12 @@ $('copy').onclick=async()=>{
     rewrite.focus();rewrite.select();$('wordStatus').textContent='Selected. Use Copy.';
   }
 };
-$('download').onclick=()=>{
+function save(suffix){
   const url=URL.createObjectURL(new Blob([rewrite.value],{type:'text/plain;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='Folio-Rewrite.txt';a.click();
+  const a=document.createElement('a');a.href=url;a.download='Folio-Rewrite.'+suffix;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+$('download').onclick=()=>save('txt');
+$('saveMD').onclick=()=>save('md');
 refresh();
 })();

@@ -54,6 +54,20 @@ async function check(name) {
     await command('/window/rect', {width:1280,height:900});
     const result = await run('return (' + smoke.toString() + ')()');
     assert.deepEqual(result, [true,true,true,true,true,true,true,true]);
+    const narrow = await run(`return (() => {
+      const el = id=>document.getElementById(id);
+      el('example').click();
+      el('targetWords').value='10'; el('fit').click();
+      el('styleCard').open=true;el('theme').value='night';el('theme').dispatchEvent(new Event('change'));
+      return el('targetNote').textContent.includes('over') && el('styleRows').children.length>=7
+        && document.documentElement.dataset.theme==='night';
+    })()`);
+    assert.equal(narrow,true,'target, profile and theme');
+    for (const width of [320,390,768]) {
+      await command('/window/rect',{width,height:800});
+      const overflow=await run('return document.documentElement.scrollWidth-innerWidth');
+      assert.ok(overflow<=1,'overflow at width '+width);
+    }
     console.log(name + ' opened and edited the offline file');
   } finally {
     if (session) await request(session, 'DELETE').catch(() => {});

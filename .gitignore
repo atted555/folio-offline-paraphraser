@@ -13,3 +13,6 @@
 /experiments/authorship/*.csv
 /experiments/authorship/*.json
 /experiments/authorship/*.txt
+
+/windows/bin/
+/windows/obj/
