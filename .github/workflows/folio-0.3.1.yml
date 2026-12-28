@@ -1,0 +1,151 @@
+name: Package Folio 0.3.1
+on:
+  push:
+    branches: [release/folio-0.3.1]
+    paths: [.github/workflows/folio-0.3.1.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TARGET: 379dae6ca82c96fe773c970c5c6bd4269ee05a60
+  GH_REPO: laxdrip/folio-offline-paraphraser
+
+jobs:
+  package:
+    if: github.repository == 'laxdrip/folio-offline-paraphraser' && github.event.before == '379dae6ca82c96fe773c970c5c6bd4269ee05a60'
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 379dae6ca82c96fe773c970c5c6bd4269ee05a60
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Build and check the pinned sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          node mobile/build.js
+          node --test tests/*.test.js
+          echo '4254d0f08fcdfa2a9f585bce48ef99770990fe3ebf06e0f8d51bcce9b6ad2f6e  build/Folio-Offline.html' | shasum -a 256 -c -
+          cmp build/mobile/Folio.html mobile/ios/Folio.swiftpm/Folio.html
+          sh build.sh | tee build-report.txt
+          "$(head -1 build-report.txt)/Folio.app/Contents/MacOS/Folio" --ui-test
+          unzip -q build/Folio-Mac.zip -d "$RUNNER_TEMP/check"
+          codesign --verify --all-architectures --strict "$RUNNER_TEMP/check/Folio.app"
+          "$RUNNER_TEMP/check/Folio.app/Contents/MacOS/Folio" --self-test
+          xcrun --sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" mobile/ios/Folio.swiftpm/Folio.swift -o build/FolioSimulator
+          python3 - <<'PY'
+          import subprocess,zipfile
+          from pathlib import Path
+          files=subprocess.check_output(['git','ls-files','mobile','web','src/wording.js','LICENSE','build-web.js'],text=True).splitlines()
+          files += ['build/mobile/Folio.html','mobile/ios/Folio.swiftpm/Folio.html']
+          with zipfile.ZipFile('build/Folio-Mobile-Source.zip','w') as archive:
+              for name in sorted(files):
+                  member=zipfile.ZipInfo('Folio-Mobile/'+name,(2026,12,28,0,0,0))
+                  member.external_attr=0o100644<<16
+                  archive.writestr(member,Path(name).read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+          PY
+      - name: Include the Windows build from the same commit and inspect the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/52245255723" --jq .head_sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/actions/runs/52245255723" --jq .conclusion)" = "success"
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/18029142487" --jq .digest)" = "sha256:63c3ec2c93a5c156f4a6875e7b4525f56e3660e9151f927103d57058ae4d8659"
+          gh run download 52245255723 --name Folio-Windows-x64 --dir build
+          python3 - <<'PY'
+          import hashlib, re, zipfile
+          from pathlib import Path
+          files=['Folio-Mac.zip','Folio-Offline.html','Folio-Windows-x64.zip','Folio-Mobile-Source.zip']
+          def check(data):
+              for raw in (data,data.replace(b'\0',b'')):
+                  assert not re.search(rb'/Users/|\\Users\\|/home/|ghp_\w{15,}|github_pat_\w{15,}|BEGIN [A-Z ]*PRIVATE KEY|\.gguf|\.onnx|\.mlmodel',raw,re.I)
+          for name in files:
+              path=Path('build',name)
+              check(path.read_bytes())
+              if name.endswith('.zip'):
+                  with zipfile.ZipFile(path) as archive:
+                      assert archive.testzip() is None
+                      for member in archive.namelist():
+                          assert not re.search(r'^/|\.\.|\.DS_Store|__MACOSX|\.pdb$|/experiments/|/\.git|classifier\.js|\.keystore|\.mobileprovision|\.env$',member)
+                          data=archive.read(member)
+                          check(data)
+                          if member.endswith('Resources/wording.js'): assert data==Path('src/wording.js').read_bytes()
+                          if member.endswith('/Folio.html'): assert data==Path('build/mobile/Folio.html').read_bytes()
+                      if name=='Folio-Windows-x64.zip':
+                          assert Path('build/Folio-Offline.html').read_bytes() in archive.read('Folio.exe')
+              print(hashlib.sha256(path.read_bytes()).hexdigest(),name)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Folio-0.3.1
+          path: |
+            build/Folio-Mac.zip
+            build/Folio-Offline.html
+            build/Folio-Windows-x64.zip
+            build/Folio-Mobile-Source.zip
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Release the four checked packages against the pinned main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$TARGET"
+          gh run download "$GITHUB_RUN_ID" --name Folio-0.3.1 --dir packages
+          cd packages
+          files=(Folio-Mac.zip Folio-Offline.html Folio-Windows-x64.zip Folio-Mobile-Source.zip)
+          echo '4254d0f08fcdfa2a9f585bce48ef99770990fe3ebf06e0f8d51bcce9b6ad2f6e  Folio-Offline.html' | sha256sum -c -
+          cat > ../release.md <<'NOTES'
+          Folio is a free offline paraphraser for English writing. It runs without an account, subscription or AI model.
+
+          ## What changed
+
+          - Folio preserves negatives, handles nested quotes and skips edits inside hyphenated words.
+          - More actions ask before replacing manual edits. A slow import can no longer overwrite a newer one in the browser.
+          - If an automatic rewrite would exceed 30,000 characters, Folio keeps the original and explains why.
+          - 58 automated tests passed along with checks for the Mac app, Windows desktop preview, Edge and Chrome on Windows, Android build and iOS simulator compile.
+
+          ## Choose your edition
+
+          - **[Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.1/Folio-Offline.html)** — Save the file and open it in a modern desktop browser. Tested in Edge and Chrome on Windows.
+          - **[Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.1/Folio-Mac.zip)** — For Apple silicon and Intel Macs on macOS 14 or later. Unzip, move Folio to Applications, open it and click the pencil. Control + Option + F toggles the panel when available.
+          - **[Windows x64 preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.1/Folio-Windows-x64.zip)** — Extract the entire ZIP and open Folio.exe. Keep the DLLs with it. Requires .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime. Ctrl + Alt + F brings Folio forward when available.
+          - **[Phone and tablet source previews](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.1/Folio-Mobile-Source.zip)** — Android Studio and iOS projects with the editor bundled. These are developer previews without phone installers. [Build guide](https://github.com/laxdrip/folio-offline-paraphraser/tree/v0.3.1/mobile).
+
+          The Mac build is signed locally and has no Apple notarization. The Windows preview is unsigned. Use the browser file if your system blocks an app.
+
+          ## Try it
+
+          Paste “We are able to provide assistance to students.” Choose **Natural**, set the word limit to **4** and select **Apply**. On Mac, look under **Tools**. The rewrite becomes “We can help students.” Folio shows how many words remain over the limit when the target is too tight.
+
+          Compare your draft with several sample paragraphs, review grammar and punctuation suggestions, check repeated words and estimated reading grade, switch themes and import or export text and Markdown. [Watch the 19-second demo](https://github.com/laxdrip/folio-offline-paraphraser/blob/v0.3.1/docs/folio.gif).
+
+          Folio uses local writing rules. It cannot determine authorship. Please use fictional text in [public issue reports](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml).
+
+          ## SHA-256
+
+          ```text
+          NOTES
+          sha256sum "${files[@]}" >> ../release.md
+          echo '```' >> ../release.md
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$TARGET"
+          gh release create v0.3.1 "${files[@]}" --target "$TARGET" --title "Folio 0.3.1 · Offline paraphraser for Mac, Windows and browsers" --notes-file ../release.md
