@@ -91,7 +91,7 @@ jobs:
 
   ios:
     name: iOS simulator compile
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -100,5 +100,7 @@ jobs:
       - run: node mobile/build.js
       - name: Compile the editor for iOS Simulator
         run: |
-          xcrun --sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" mobile/ios/Folio.swiftpm/Folio.swift -o build/FolioSimulator
+          for arch in arm64 x86_64; do
+            xcrun --sdk iphonesimulator swiftc -parse-as-library -target "${arch}-apple-ios17.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" mobile/ios/Folio.swiftpm/Folio.swift -o build/FolioSimulator-${arch}
+          done
           cmp build/mobile/Folio.html mobile/ios/Folio.swiftpm/Folio.html
