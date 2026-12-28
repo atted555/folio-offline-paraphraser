@@ -22,3 +22,6 @@
 /mobile/ios/Folio.swiftpm/Folio.html
 /mobile/ios/Folio.swiftpm/.swiftpm/
 /mobile/ios/Folio.swiftpm/.build/
+
+/build-mac.log
+/ui-test.log

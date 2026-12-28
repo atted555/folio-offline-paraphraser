@@ -18,7 +18,7 @@ const panel=()=>{
   for(const id of ['tabs','modes'])elements[id].children=Array.from({length:3},()=>createElement('button'));
   const context=vm.createContext({document:{getElementById:id=>elements[id],createElement},
     navigator:{clipboard:{writeText:async s=>{copied=s;}}},window:{confirm:()=>true},
-    Blob,URL:{createObjectURL(blob){exported=blob;return 'blob:demo';},revokeObjectURL(){}},
+    Blob,TextDecoder,URL:{createObjectURL(blob){exported=blob;return 'blob:demo';},revokeObjectURL(){}},
     setTimeout(fn){fn();},clearTimeout(){}});
   for(const [,src] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(src,context);
   return {el:elements,downloaded:()=>exported.text(),copied:()=>copied};
@@ -55,4 +55,37 @@ test('large pastes remove any stale copy and export actions',()=>{
 test('markup stays plain text through the editor',()=>{
   const {el}=panel();
   el.draft.value='<strong>Some text.</strong>';el.draft.oninput();assert.equal(el.output.value,el.draft.value);
+});
+test('target state follows edited text and clears without retaining counts',()=>{
+  const {el}=panel();el.draft.value='We are able to provide assistance to students.';el.draft.oninput();
+  el.targetWords.value='4';el.fit.click();assert.equal(el.output.value,'We can help students.');
+  assert.match(el.targetNote.textContent,/Within limit/);
+  el.output.value='We can help these students.';el.output.oninput();assert.match(el.targetNote.textContent,/1 over/);
+  el.clearAll.click();assert.equal(el.targetNote.textContent+el.targetWords.value,'');
+  assert.equal(el.styleRows.children.length,0);
+});
+test('a file import converts Windows line endings and preserves Markdown text',async()=>{
+  const {el}=panel();const file=new Blob(['# Notes\r\nWe should of gone.']);
+  el.openFile.files=[{name:'notes.md',size:file.size,arrayBuffer:()=>file.arrayBuffer()}];
+  await el.openFile.onchange();
+  assert.equal(el.draft.value,'# Notes\nWe should of gone.');
+  assert.equal(el.output.value,'# Notes\nWe should have gone.');
+  el.openFile.files=[{name:'private.docx',size:120}];
+  await el.openFile.onchange();assert.equal(el.output.value,'# Notes\nWe should have gone.');
+  assert.ok(!el.ioError.textContent.includes('private'));
+});
+test('clearing discards any pending file content',async()=>{
+  const {el}=panel();let complete;
+  el.openFile.files=[{name:'sample.txt',size:20,arrayBuffer:()=>new Promise(r=>{complete=r;})}];
+  const loading=el.openFile.onchange();el.clearAll.click();
+  complete(new TextEncoder().encode('Fictional draft').buffer);await loading;
+  assert.equal(el.draft.value+el.output.value,'');
+});
+test('style summaries and Markdown exports never contain sample prose',async()=>{
+  const {el,downloaded}=panel();el.voice.click();
+  el.sample.value='The colour of a canoe.\n\nAn AmberCandle floats.';el.use.click();el.example.click();
+  assert.match(el.voiceSummary.textContent,/2 sample/);
+  assert.ok(!JSON.stringify(el.styleRows).includes('AmberCandle'));
+  el.saveMD.click();assert.equal(await downloaded(),el.output.value);
+  el.clearAll.click();assert.equal(el.sample.value+el.advice.textContent,'');
 });
