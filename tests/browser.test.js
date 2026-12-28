@@ -2,7 +2,7 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../build/Folio-Offline.html'),'utf8');
-const panel=(confirm=()=>true)=>{
+const panel=(confirm=()=>true,protocol='file:')=>{
   let exported='', copied='';
   const elements={};
   function createElement(tag){
@@ -19,14 +19,23 @@ const panel=(confirm=()=>true)=>{
   const context=vm.createContext({document:{getElementById:id=>elements[id],createElement},
     navigator:{clipboard:{writeText:async s=>{copied=s;}}},window:{confirm},
     Blob,TextDecoder,URL:{createObjectURL(blob){exported=blob;return 'blob:demo';},revokeObjectURL(){}},
-    setTimeout(fn){fn();},clearTimeout(){}});
+    setTimeout(fn){fn();},clearTimeout(){},location:{protocol}});
   for(const [,src] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(src,context);
   return {el:elements,downloaded:()=>exported.text(),copied:()=>copied};
 };
+test('hosted pages reveal download and star links',()=>{
+  const hosted=panel(()=>true,'https:');
+  assert.equal(hosted.el.siteLinks.hidden,false);
+  const offline=panel();
+  assert.equal(offline.el.siteLinks.hidden,true);
+});
 test('portable file has no network, model or storage dependencies',()=>{
   assert.match(html,/default-src 'none'/);
   assert.doesNotMatch(html,/<script src|<link |fetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|classifier\.js|experiments\/|\.innerHTML|sendBeacon/);
   assert.match(html,/MIT License/);
+  assert.match(html,/https:\/\/github\.com\/laxdrip\/folio-offline-paraphraser\/releases\/latest/);
+  assert.match(html,/href="https:\/\/github\.com\/laxdrip\/folio-offline-paraphraser"/);
+  assert.match(html,/id="siteLinks"/);
 });
 test('review navigates and highlights the exact phrase',()=>{
   const {el}=panel();el.example.click();el.items.children[0].click();

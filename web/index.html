@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Folio · Offline paraphraser</title>
 <style>
 :root{--paper:#f7f5ef;--card:#fffefa;--ink:#26332c;--fade:#626d63;--line:#dddcd1;--green:#22503d;--tint:#ebf3e8;--rust:#93461e;--gold:#f7e7d2}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{width:min(1160px,93%);margin:auto;padding:0 0 28px}
+main{width:min(1160px,93%);margin:auto;padding:0 env(safe-area-inset-right) 28px env(safe-area-inset-left)}
 h1,h2,p{margin:0}header,.top,.buttons,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,.top,.row,footer{justify-content:space-between}
 header{padding:20px 0;border-bottom:1px solid var(--line)}
@@ -45,6 +46,10 @@ input{accent-color:var(--green);transform:scale(1.2)}
 #meta{padding:9px 0 13px;color:var(--fade);font-size:13px}
 #items p{padding:10px 0;color:var(--fade)}
 footer{margin-top:17px;gap:12px}footer button{border:none;padding:5px}
+.siteLinks{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%;padding:0;font-size:14px}
+.siteLinks a{color:var(--green);text-decoration:none;padding:6px 0;min-height:42px;display:inline-flex;align-items:center}
+.siteLinks a:hover{text-decoration:underline}
+a:focus-visible{outline:3px solid #d27640;outline-offset:2px}
 dialog{width:min(510px,93%);padding:22px}dialog::backdrop{background:#16281d66}dialog textarea{margin:15px 0;border:1px solid var(--line);border-radius:8px;font-size:17px;height:190px}
 #voiceInfo{padding:10px 0 0}
 @media(max-width:780px){.panes{grid-template-columns:1fr}.top p{font-size:22px}.top{padding-top:17px}.tabs button{padding:10px 12px}.top .tabs{width:100%}.tabs button{flex:auto}textarea{height:205px;font-size:17px}#items button,#items label{flex-wrap:wrap;gap:5px 9px}#items b{width:100%}article .row{padding:12px}#bottom{padding:0 12px 14px}.buttons{gap:8px}button{padding:10px}header{padding:14px 0}#items small{margin:0}#bottom .tabs{width:100%}}
@@ -86,7 +91,8 @@ header .buttons:first-child{gap:13px}
 #sample{height:195px}
 @media(max-width:780px){
   header{gap:12px}header .buttons:last-child{width:100%;justify-content:space-between}
-  button,.tabs button{min-height:42px}
+  button,.tabs button,select,#theme,.siteLinks a,input[type=number]{min-height:44px}
+  #styleCard summary{padding:10px 0}
   .tabs button{padding-inline:7px}
   main{width:min(94%,620px)}
   header h1{font-size:34px}
@@ -104,7 +110,10 @@ header .buttons:first-child{gap:13px}
   button{padding-inline:10px}
   #limit{width:100%}
   dialog{margin:auto;max-height:88dvh;padding:16px}
-  footer{padding-bottom:env(safe-area-inset-bottom)}
+  footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .siteLinks{gap:6px 14px}
+  article .row:last-child .buttons{width:100%;justify-content:flex-end}
+  textarea{min-height:140px;height:clamp(150px,22vh,240px)}
 }
 @media(max-width:380px){.buttons{gap:5px}header button,#theme{font-size:13px;padding-inline:7px}#styleTable td,#styleTable th{font-size:13px}}
 </style></head>
@@ -136,7 +145,7 @@ header .buttons:first-child{gap:13px}
 <p id="advice"></p>
 <p class="aside">Grade estimates use English word and sentence lengths and estimated syllables. Use 30 words and two sentences or more. Long words have seven or more characters. Transitions count common sentence starters. Punctuation counts colons, semicolons, dashes, exclamation and question marks.</p>
 </details></article>
-<footer><span>Folio suggests wording changes. It cannot identify who wrote a passage.</span><span>Free under MIT · No uploads or saved history</span></footer>
+<footer><nav class="siteLinks" id="siteLinks" hidden aria-label="Get Folio"><a href="https://github.com/laxdrip/folio-offline-paraphraser/releases/latest" target="_blank" rel="noopener noreferrer">Download offline</a><a href="https://github.com/laxdrip/folio-offline-paraphraser" target="_blank" rel="noopener noreferrer">Star on GitHub</a></nav><span>Folio suggests wording changes. It cannot identify who wrote a passage.</span><span>Free under MIT · No uploads or saved history</span></footer>
 <dialog id="sheet" aria-labelledby="vlabel"><label id="vlabel" for="sample">My voice</label>
 <p class="aside" id="voiceInfo">Add examples separated by blank lines, up to 4,000 characters total. Folio uses spelling and contractions for edits. Open the style profile to compare sentence length, vocabulary, transitions and punctuation.</p>
 <textarea id="sample" aria-describedby="voiceInfo sampleError" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="A paragraph in your own words…"></textarea>
