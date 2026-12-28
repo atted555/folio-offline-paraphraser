@@ -16,3 +16,9 @@
 
 /windows/bin/
 /windows/obj/
+/mobile/android/.gradle/
+/mobile/android/app/build/
+/mobile/android/local.properties
+/mobile/ios/Folio.swiftpm/Folio.html
+/mobile/ios/Folio.swiftpm/.swiftpm/
+/mobile/ios/Folio.swiftpm/.build/

@@ -28,7 +28,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sh build.sh
+      - name: Exercise the Mac panel with fictional text
+        run: |
+          sh build.sh | tee build-report.txt
+          "$(head -1 build-report.txt)/Folio.app/Contents/MacOS/Folio" --ui-test
       - run: unzip -t build/Folio-Mac.zip
 
   windows:
@@ -65,3 +68,37 @@ jobs:
           path: build/Folio-Windows-x64.zip
           if-no-files-found: error
           retention-days: 5
+
+  android:
+    name: Android debug build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node mobile/build.js
+      - name: Build bundled app
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          mkdir -p "$RUNNER_TEMP/gradle-bootstrap"
+          cd "$RUNNER_TEMP/gradle-bootstrap"
+          touch settings.gradle build.gradle
+          gradle wrapper --gradle-version 8.10.2 --no-daemon
+          ./gradlew -p "$GITHUB_WORKSPACE/mobile/android" :app:assembleDebug --no-daemon
+          cd "$GITHUB_WORKSPACE"
+          unzip -p mobile/android/app/build/outputs/apk/debug/app-debug.apk assets/Folio.html | cmp - build/mobile/Folio.html
+
+  ios:
+    name: iOS simulator compile
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node mobile/build.js
+      - name: Compile the editor for iOS Simulator
+        run: |
+          xcrun --sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" mobile/ios/Folio.swiftpm/Folio.swift -o build/FolioSimulator
+          cmp build/mobile/Folio.html mobile/ios/Folio.swiftpm/Folio.html

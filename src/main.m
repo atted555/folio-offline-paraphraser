@@ -1,4 +1,6 @@
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <JavaScriptCore/JavaScriptCore.h>
 
 static const NSUInteger MaxDraft = 30000;
@@ -29,6 +31,13 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 @property(strong) NSSegmentedControl *checkTabs;
 @property(copy) NSArray *hits;
 @property NSUInteger hit;
+@property NSInteger goal;
+@property(strong) NSView *tools;
+@property(strong) NSTextField *goalField,*goalMessage,*shortcutLabel;
+@property(strong) NSTextView *summary;
+@property(strong) NSButton *saveTextButton;
+@property(strong) NSSegmentedControl *theme;
+@property EventHotKeyRef hotKey;
 @end
 
 @implementation Sheet
@@ -43,7 +52,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 - (NSDictionary *)analyse:(NSString *)text mode:(NSInteger)mode sample:(NSString *)sample {
     if(text.length>MaxDraft||sample.length>4000)return nil;
     self.engine.exception=nil;
-    JSValue *out=[self.engine[@"folioEdit"] callWithArguments:@[text,@(mode),sample?:@""]];
+    JSValue *out=[self.engine[@"folioEdit"] callWithArguments:@[text,@(mode),sample?:@"",@(self.goal)]];
     if(self.engine.exception||!out.isObject)return nil;
     NSDictionary *result=[out toDictionary];
     if(![result[@"changes"] isKindOfClass:[NSArray class]])return nil;
@@ -136,6 +145,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     self.notice.textColor=NSColor.secondaryLabelColor;self.notice.maximumNumberOfLines=2;
     self.notice.lineBreakMode=NSLineBreakByWordWrapping;self.notice.cell.wraps=YES;
     [self link:@"Clear draft" frame:NSMakeRect(12,483,91,28) action:@selector(clearDraft:) parent:v];
+    [self link:@"Tools" frame:NSMakeRect(182,483,58,26) action:@selector(showTools:) parent:v];
     [self link:@"Clear all" frame:NSMakeRect(106,483,73,28) action:@selector(clearAll:) parent:v];
     self.sendToClipboard=[self button:@"Copy rewrite" frame:NSMakeRect(245,477,161,38) action:@selector(copyDraft:) parent:v];
     self.sendToClipboard.controlSize=NSControlSizeLarge;self.sendToClipboard.keyEquivalent=@"\r";self.sendToClipboard.keyEquivalentModifierMask=NSEventModifierFlagCommand;
@@ -143,7 +153,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     v=self.voicePage;
     [self label:@"My voice" frame:NSMakeRect(18,18,225,29) size:21 weight:NSFontWeightBold parent:v];
     [self link:@"Cancel" frame:NSMakeRect(336,17,70,29) action:@selector(cancelVoice:) parent:v];
-    NSTextField *help=[self label:@"Add a sample of your writing. Folio checks spelling and contractions. The sample stays in memory until you remove it or quit. Casual mode favours contractions." frame:NSMakeRect(19,58,382,72) size:13 weight:NSFontWeightRegular parent:v];
+    NSTextField *help=[self label:@"Separate samples with blank lines. Folio uses spelling and contractions for edits. Compare your writing style in Tools. Samples stay in memory until you clear them or quit." frame:NSMakeRect(19,58,382,72) size:13 weight:NSFontWeightRegular parent:v];
     help.cell.wraps=YES;help.maximumNumberOfLines=4;help.lineBreakMode=NSLineBreakByWordWrapping;
     self.voice=[self editor:@"Writing sample" frame:NSMakeRect(18,137,384,270) parent:v];
     self.voiceNote=[self label:@"Up to 4,000 characters. Paste with ⌘V." frame:NSMakeRect(19,420,382,38) size:12 weight:NSFontWeightRegular parent:v];
@@ -151,7 +161,123 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     [self link:@"Remove sample" frame:NSMakeRect(13,483,124,28) action:@selector(removeVoice:) parent:v];
     [self button:@"Use sample" frame:NSMakeRect(270,478,136,36) action:@selector(useVoice:) parent:v];
     [self buildCheckPage:root];
+    [self buildTools:root];
     [self refresh];
+}
+
+
+- (void)buildTools:(Surface *)root {
+    self.tools=[[Surface alloc] initWithFrame:root.bounds];
+    [root addSubview:self.tools];self.tools.hidden=YES;
+    NSView *v=self.tools;
+    [self label:@"Writing tools" frame:NSMakeRect(19,14,235,29) size:21 weight:NSFontWeightBold parent:v];
+    [self link:@"Done" frame:NSMakeRect(335,15,70,27) action:@selector(closeTools:) parent:v];
+    [self label:@"Word limit" frame:NSMakeRect(19,58,90,23) size:13 weight:NSFontWeightSemibold parent:v];
+    self.goalField=[[NSTextField alloc] initWithFrame:NSMakeRect(110,56,106,27)];
+    self.goalField.placeholderString=@"None";self.goalField.target=self;self.goalField.action=@selector(applyGoal:);
+    [self.goalField setAccessibilityLabel:@"Word limit"];[v addSubview:self.goalField];
+    [self button:@"Apply" frame:NSMakeRect(224,52,88,32) action:@selector(applyGoal:) parent:v];
+    [self button:@"Remove" frame:NSMakeRect(311,52,96,32) action:@selector(unsetGoal:) parent:v];
+    self.goalMessage=[self label:@"" frame:NSMakeRect(19,90,381,34) size:12 weight:NSFontWeightRegular parent:v];
+    self.goalMessage.maximumNumberOfLines=2; self.goalMessage.cell.wraps=YES;
+    [self label:@"Style profile" frame:NSMakeRect(19,134,280,22) size:15 weight:NSFontWeightSemibold parent:v];
+    self.summary=[self editor:@"Style profile and reading level" frame:NSMakeRect(18,164,384,178) parent:v];
+    self.summary.editable=NO;self.summary.font=[NSFont systemFontOfSize:13];
+    [self button:@"Open text file…" frame:NSMakeRect(12,352,181,34) action:@selector(openText:) parent:v];
+    self.saveTextButton=[self button:@"Save rewrite…" frame:NSMakeRect(192,352,215,34) action:@selector(saveText:) parent:v];
+    [self label:@"Theme" frame:NSMakeRect(19,406,75,25) size:13 weight:NSFontWeightSemibold parent:v];
+    self.theme=[NSSegmentedControl segmentedControlWithLabels:@[@"System",@"Light",@"Dark"] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(switchTheme:)];
+    self.theme.selectedSegment=0;self.theme.frame=NSMakeRect(100,401,300,30);
+    self.theme.segmentDistribution=NSSegmentDistributionFillEqually;[v addSubview:self.theme];
+    self.shortcutLabel=[self label:@"" frame:NSMakeRect(19,445,382,23) size:12 weight:NSFontWeightMedium parent:v];
+    NSTextField *help=[self label:@"Paste separate paragraphs in My voice. Samples and settings last until you quit. Grade estimates need 30 words and two sentences." frame:NSMakeRect(19,470,383,51) size:12 weight:NSFontWeightRegular parent:v];
+    help.maximumNumberOfLines=3;help.cell.wraps=YES;help.textColor=NSColor.secondaryLabelColor;
+}
+- (void)switchTheme:(id)sender {
+    NSInteger k=self.theme.selectedSegment;
+    NSAppearance *appearance=k==0?nil:[NSAppearance appearanceNamed:k==1?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
+    NSApp.appearance=appearance;self.popover.appearance=appearance;
+}
+- (NSString *)goalStatus {
+    if(!self.goal)return @"Apply a limit to try extra phrase edits. Review each change.";
+    if(!self.result.string.length)return [NSString stringWithFormat:@"Target of %ld words.",(long)self.goal];
+    NSDictionary *r=[self reviewText:self.result.string];
+    if(!r)return @"Shorten the draft to check the word limit.";
+    NSInteger count=[r[@"words"] integerValue];
+    if(count>self.goal)return [NSString stringWithFormat:@"%ld words · %ld over. Try trimming a long sentence.",(long)count,(long)(count-self.goal)];
+    return [NSString stringWithFormat:@"%ld of %ld words · Within limit.",(long)count,(long)self.goal];
+}
+- (void)showTools:(id)sender {
+    if(!self.result.editable&&self.source.string.length)[self refresh];
+    self.mainPage.hidden=YES;self.tools.hidden=NO;
+    self.goalField.stringValue=self.goal?@(self.goal).stringValue:@"";
+    self.goalMessage.stringValue=[self goalStatus];
+    self.saveTextButton.enabled=self.result.string.length>0;
+    self.shortcutLabel.stringValue=self.hotKey?@"Show or hide Folio from any app with ⌃⌥F":@"Use the menu bar pencil to open Folio.";
+    NSDictionary *r=[self reviewText:self.source.string], *b=[self reviewText:self.result.string];
+    if(![r[@"words"] integerValue]){self.summary.string=@"Add a draft to see your writing profile.";return;}
+    NSDictionary *s=r[@"style"],*ref=s[@"reference"];
+    NSMutableString *out=[NSMutableString string];
+    for(NSDictionary *row in @[r,b?:@{}]){
+        if(!row[@"words"])continue;
+        id grade=row[@"grade"];
+        [out appendFormat:@"%@   ·   %@ words   ·   %@\n",row==r?@"Original":@"Rewrite",row[@"words"],[grade isKindOfClass:NSNumber.class]?[NSString stringWithFormat:@"Grade ~%@",grade]:@"Grade unavailable"];
+    }
+    [out appendFormat:@"\nOriginal   ·   %@ words per sentence\n%@%% long words   ·   %@ transitions and %@ punctuation marks per 100 words\n",r[@"pace"],s[@"longWords"],s[@"transitions"],s[@"punctuation"]];
+    if(ref){
+        [out appendFormat:@"\nSamples   ·   %@ words per sentence\n%@%% long words   ·   %@ transitions and %@ punctuation marks per 100 words\n\n",ref[@"pace"],ref[@"longWords"],ref[@"transitions"],ref[@"punctuation"]];
+        [out appendString:[(NSArray *)s[@"advice"] count]?[s[@"advice"] componentsJoinedByString:@" "]:@"The original is close to your samples on these measures."];
+    }else [out appendString:@"\nAdd examples under My voice to compare your writing."];
+    self.summary.string=out;[self.summary scrollRangeToVisible:NSMakeRange(0,0)];
+}
+- (void)closeTools:(id)sender {
+    self.tools.hidden=YES;self.mainPage.hidden=NO;self.summary.string=@"";
+    [self.source.window makeFirstResponder:self.source];
+}
+- (BOOL)allowReplace:(NSString *)question {
+    NSPopoverBehavior old=self.popover.behavior;self.popover.behavior=NSPopoverBehaviorApplicationDefined;
+    NSAlert *a=[NSAlert new];a.messageText=question;
+    [a addButtonWithTitle:@"Cancel"];[a addButtonWithTitle:@"Replace"];
+    BOOL allow=[a runModal]==NSAlertSecondButtonReturn;
+    self.popover.behavior=old;return allow;
+}
+- (void)applyGoal:(id)sender {
+    NSString *raw=[self.goalField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSInteger n=raw.integerValue;
+    if(raw.length&&(n<1||n>30000||[raw rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"0123456789"].invertedSet].location!=NSNotFound)){
+        self.goalMessage.stringValue=@"Use a whole number from 1 to 30,000.";return;
+    }
+    if(n!=self.goal){
+        if(self.custom&&![self allowReplace:@"Replace your manual edits with a new rewrite?"])return;
+        self.goal=n;[self refresh];
+    }
+    [self closeTools:nil];
+}
+- (void)unsetGoal:(id)sender {self.goalField.stringValue=@"";[self applyGoal:nil];}
+- (void)openText:(id)sender {
+    if(self.source.string.length&&![self allowReplace:@"Replace your current draft and rewrite?"])return;
+    self.popover.behavior=NSPopoverBehaviorApplicationDefined;
+    NSOpenPanel *panel=[NSOpenPanel openPanel];panel.allowsMultipleSelection=NO;
+    panel.allowedContentTypes=@[UTTypePlainText,[UTType typeWithFilenameExtension:@"md"]];
+    NSModalResponse response=[panel runModal];self.popover.behavior=NSPopoverBehaviorTransient;
+    if(response!=NSModalResponseOK)return;
+    NSNumber *size=nil;[panel.URL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    NSString *value=size&&size.unsignedLongLongValue<=120000?[NSString stringWithContentsOfURL:panel.URL encoding:NSUTF8StringEncoding error:nil]:nil;
+    value=[[value stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"] stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
+    if(!value.length||value.length>MaxDraft||[value rangeOfString:@"\0"].location!=NSNotFound){
+        self.goalMessage.stringValue=@"Choose a UTF-8 text file with 1 to 30,000 characters.";return;
+    }
+    self.source.string=value;[self refresh];[self closeTools:nil];
+}
+- (void)saveText:(id)sender {
+    if(!self.result.string.length)return;
+    self.popover.behavior=NSPopoverBehaviorApplicationDefined;
+    NSSavePanel *panel=[NSSavePanel savePanel];panel.nameFieldStringValue=@"Folio-Rewrite.txt";
+    panel.allowedContentTypes=@[UTTypePlainText,[UTType typeWithFilenameExtension:@"md"]];
+    NSModalResponse response=[panel runModal];self.popover.behavior=NSPopoverBehaviorTransient;
+    if(response!=NSModalResponseOK)return;
+    BOOL saved=[self.result.string writeToURL:panel.URL atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    self.goalMessage.stringValue=saved?@"Saved the rewrite. The original and samples were excluded.":@"Could not save the file. Try another folder.";
 }
 
 - (void)buildCheckPage:(Surface *)root {
@@ -260,6 +386,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 
 - (void)resetNotice {
     self.notice.stringValue=self.hint.length?self.hint:(self.changes.count?@"Highlighted words changed. Check the meaning before copying.":@"No matching phrases. You can edit the rewrite directly.");
+    if(self.goal)self.notice.stringValue=[self goalStatus];
     if(self.changes.count>=240)self.notice.stringValue=@"Showing the first 240 edits. Try a shorter section for a full review.";
 }
 - (void)clearHighlights:(NSTextView *)v {
@@ -317,7 +444,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
         self.custom=YES;[self clearHighlights:self.result];[self clearHighlights:self.source];
         self.review.title=@"Reset rewrite";self.review.enabled=YES;self.status.stringValue=@"Edited by you";
         self.sendToClipboard.enabled=self.result.string.length>0;self.sendToClipboard.title=@"Copy rewrite";
-        self.notice.stringValue=@"Copy before changing the original, style or sample. Those changes rebuild the rewrite.";
+        self.notice.stringValue=self.goal?[self goalStatus]:@"Copy before changing the original, style or sample. Those changes rebuild the rewrite.";
     }else if(notification.object==self.voice){
         self.voiceNote.stringValue=[NSString stringWithFormat:@"%lu of 4,000 characters",(unsigned long)self.voice.string.length];
     }
@@ -340,6 +467,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     self.source.string=@"";[self refresh];[self.source.window makeFirstResponder:self.source];
 }
 - (void)clearAll:(id)sender {
+    self.goal=0;self.summary.string=@"";self.goalField.stringValue=@"";
     self.voiceText=@"";self.voice.string=@"";self.voiceButton.title=@"My voice";
     [self clearDraft:nil];self.notice.stringValue=@"Draft and sample cleared. Clipboard contents are unchanged.";
 }
@@ -389,6 +517,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     if(self.popover.shown)[self.popover performClose:nil];else [self show];
 }
 - (void)popoverDidClose:(NSNotification *)notification {
+    if(!self.tools.hidden)[self closeTools:nil];
     if(!self.voicePage.hidden)[self cancelVoice:nil];
     if(!self.checkPage.hidden)[self closeCheck:nil];
     self.sendToClipboard.title=@"Copy rewrite";
@@ -409,10 +538,28 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     [edit.submenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     NSApp.mainMenu=bar;
 }
+static OSStatus handleFolioKey(EventHandlerCallRef next,EventRef event,void *context){
+    EventHotKeyID identifier={0};
+    if(GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,NULL,sizeof(identifier),NULL,&identifier)!=noErr||
+       identifier.signature!='Foli'||identifier.id!=1)return eventNotHandledErr;
+    Sheet *app=(__bridge Sheet *)context;
+    if(!NSApp.modalWindow)[app toggle:nil];
+    return noErr;
+}
+- (void)installShortcut {
+    EventTypeSpec spec={kEventClassKeyboard,kEventHotKeyPressed};
+    EventHotKeyID key={'Foli',1};EventHotKeyRef ref=NULL;
+    if(InstallApplicationEventHandler(handleFolioKey,1,&spec,(__bridge void*)self,NULL)==noErr &&
+       RegisterEventHotKey(kVK_ANSI_F,controlKey|optionKey,key,GetApplicationEventTarget(),0,&ref)==noErr)self.hotKey=ref;
+}
+- (void)applicationWillTerminate:(NSNotification *)note {
+    if(self.hotKey)UnregisterEventHotKey(self.hotKey);
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     [self installMenu];
     if(![self loadEngine]){[NSApp terminate:nil];return;}
     [self build];
+    [self installShortcut];
     self.item=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
     NSStatusBarButton *b=self.item.button;
     NSImage *icon=[NSImage imageWithSystemSymbolName:@"pencil.line" accessibilityDescription:@"Folio"];
@@ -471,15 +618,23 @@ static int checks(Sheet *app){
     if(app.hits.count!=1 || !app.custom)return 9;
     [app jumpHit:nil];if(![[app.result.string substringWithRange:app.result.selectedRange] isEqual:@"game-changer"])return 10;
     [app clearAll:nil];if(app.preview.string.length || app.hits.count || app.checkButton.enabled)return 11;
+    app.source.string=@"We are able to provide assistance to students.";app.mode.selectedSegment=1;[app refresh];
+    [app showTools:nil];if(app.tools.hidden||!app.summary.string.length)return 12;
+    app.goalField.stringValue=@"4";[app applyGoal:nil];
+    if(![app.result.string isEqual:@"We can help students."]||![app.notice.stringValue containsString:@"Within limit"])return 13;
+    [app showTools:nil];app.goalField.stringValue=@"1";[app applyGoal:nil];
+    if(![app.notice.stringValue containsString:@"over"])return 14;
+    [app clearAll:nil];if(app.goal||app.summary.string.length)return 15;
     puts("Native tests passed. No clipboard access.");return 0;
 }
 int main(int argc,const char *argv[]){
     @autoreleasepool {
         if(argc>1 && strcmp(argv[1],"--self-test")==0)return checkEngine([Sheet new]);
         [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        BOOL testUI=argc>1 && strcmp(argv[1],"--ui-test")==0;
+        [NSApp setActivationPolicy:testUI?NSApplicationActivationPolicyProhibited:NSApplicationActivationPolicyAccessory];
         __attribute__((objc_precise_lifetime)) Sheet *app=[Sheet new];
-        if(argc>1 && strcmp(argv[1],"--ui-test")==0)return checks(app);
+        if(testUI)return checks(app);
         NSApp.delegate=app;
         [NSApp run];
         (void)app;
