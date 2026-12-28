@@ -12,6 +12,9 @@ body:
       label: Edition
       options:
         - Mac menu bar
+        - Windows desktop preview
+        - Android source preview
+        - iPhone or iPad source preview
         - Offline browser file
     validations:
       required: true

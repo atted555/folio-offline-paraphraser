@@ -1,78 +1,84 @@
-# Folio
+# Folio · Free offline paraphraser
 
-Folio is a free, offline editor for English writing. It highlights wordy phrases and repeated openings, then lets you keep or skip each suggested change. Your draft stays on your device. No account, subscription or AI model required.
+Rewrite English sentences, trim a draft to a word limit and keep the changes that sound like you. Folio runs on your device with no account, subscription, model download or draft upload.
 
-## Download Folio 0.2
+**[Get Folio 0.3](https://github.com/laxdrip/folio-offline-paraphraser/releases/tag/v0.3.0)** · [See the demo](docs/folio.gif) · [Report a bad edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) · [MIT license](LICENSE)
 
-| Device | Download | Open it |
+## Download
+
+| Device | File | How to use it |
 | --- | --- | --- |
-| Apple silicon Mac with macOS 14 or later | [Folio-Mac-0.2.zip](https://github.com/laxdrip/folio-mac/releases/download/v0.2.0/Folio-Mac-0.2.zip) | Unzip, move **Folio.app** to Applications and click the pencil in the menu bar. |
-| Windows, Linux, Chromebook or Mac | [Folio-Offline.html](https://github.com/laxdrip/folio-mac/releases/download/v0.2.0/Folio-Offline.html) | Save the file and open it in a modern desktop browser. It works offline. |
+| Windows, Mac, Linux or Chromebook | [Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Offline.html) | Save the HTML file and open it locally in a modern browser. No server or install needed. Tested in Chrome and Edge on Windows. |
+| Mac with Apple silicon or Intel, macOS 14+ | [Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Mac.zip) | Unzip, move Folio to Applications and click the pencil. Press **Control + Option + F** to toggle the panel when the shortcut is available. |
+| Windows x64 | [Windows desktop preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Windows-x64.zip) | Extract the entire ZIP into its own folder and open Folio.exe. Keep the DLLs beside the app. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. **Ctrl + Alt + F** brings the window forward when available. |
+| Android, iPhone or iPad | [Mobile source previews](mobile/README.md) | For developers with Android Studio or Xcode. No store installs or phone compatibility claims yet. |
 
-The Mac app has a local signature and no Apple notarization. If macOS blocks it, use the browser file or [build from source](#build-from-source). On a managed device, local files may be restricted. There is no native Windows, iOS or Android app in this release.
+The Mac build is signed locally and has no Apple notarization. The Windows preview has no publisher signature. If system policy blocks an app, use the offline HTML file or [build from source](#build-from-source). Never turn off system protections to install Folio.
 
-[Release notes and checksums](https://github.com/laxdrip/folio-mac/releases/tag/v0.2.0) · [Source code](https://github.com/laxdrip/folio-mac/tree/v0.2.0) · [Report a bad edit](https://github.com/laxdrip/folio-mac/issues/new?template=bad-edit.yml)
+## See a real rewrite
 
-## See what changes
+Choose **Try example** in an empty editor. The full example goes from 35 words to 21 in Natural mode. Here’s what happens to the first sentence.
 
-Choose **Try example** with an empty draft and switch between modes. The first sentence changes like this.
-
-| Mode | Text |
+| Mode | Result |
 | --- | --- |
 | Original | In today’s fast-paced world, it is important to note that we do not need to utilize every new tool. |
 | Light | In today’s fast-paced world, it is important to note that we do not need to use every new tool. |
 | Natural | We do not need to use every new tool. |
 | Casual | We don't need to use every new tool. |
 
-### Review your writing
+<p align="center">
+  <img src="docs/natural.png" width="41%" alt="Folio shortens the sample in four highlighted edits.">
+  <img src="docs/tools.png" width="41%" alt="Mac writing tools showing a 22-word limit, a style profile and export controls.">
+</p>
 
-1. Paste up to 30,000 characters. Choose **Light**, **Natural** or **Casual**. The original stays visible.
-2. On Mac, choose **Check** (⇧⌘K), then **Next** and **Go to text**. In the browser, click a note below the editors. Switch between **Original** and **Rewrite** to compare word counts and sentence length.
-3. Use **Review edits** on Mac or **Edits** in the browser to keep individual phrases. You can also type directly in the rewrite.
-4. Choose **Copy rewrite** (⌘Return on Mac) or **Save .txt** in the browser. Save any manual changes before you switch modes, change the original or apply a new sample. These actions regenerate the rewrite.
+<details>
+<summary>Watch the 19-second Mac demo</summary>
 
-**My voice** takes an optional sample of up to 4,000 characters to guide spelling and contractions. A sample containing “colour” can steer “color” toward that spelling. The panel also compares average sentence length.
+<img src="docs/folio.gif" width="420" alt="The built-in example switches from Light to Natural to Casual. Writing check locates a lead-in and a wordy phrase, then compares both versions.">
 
-### What the checks mean
+</details>
 
-Folio uses [English wording rules](src/wording.js). It can flag long introductions, broad claims, three consecutive sentences with the same two-word opening, and sentences of 32 words or more. The review displays up to 80 notes. Counts are estimates. Check each suggestion for meaning, especially around quotations and technical text.
+## Try a word limit
 
-Folio cannot tell who wrote a passage, predict a detector score or verify facts. The [authorship experiment](experiments/authorship) is disabled, untrained and excluded from both downloads.
+Paste “We are able to provide assistance to students.” Choose **Natural**, set the limit to **4** and select **Apply**. The rewrite becomes “We can help students.” On Mac, the word limit is under **Tools**.
 
-### Privacy
+If a target is too tight, Folio reports how many words remain above the limit. It never slices off the end of the draft. The limit adds extra phrase substitutions. Read each one before accepting it.
 
-- The editor keeps drafts in memory. Hiding the Mac panel leaves the draft open. **Clear draft** removes the draft and rewrite. **Clear all** removes your writing sample too.
-- Folio has no draft upload, tracking or clipboard monitoring. Copying a rewrite replaces your clipboard. Clipboard managers, browser extensions and synced clipboards operate independently.
-- Save work you want to keep before quitting, refreshing or closing the tab. Clearing the editor leaves downloaded files and clipboard history alone.
+## Review and adjust
+
+- **Review edits** on Mac or **Edits** in the browser lets you keep or reject each suggested change. You can type your own rewrite. Copy or save manual edits before changing the draft, mode, samples or target, since these actions can rebuild the rewrite.
+- **Writing check** flags long sentences, repeated openings, overused words and broad claims. On Mac choose **Check** (⇧⌘K), **Next** and **Go to text**. In the browser, select a note to highlight it.
+- **My voice** takes multiple example paragraphs separated by blank lines, up to 4,000 characters total. Spelling and contraction preferences can change a rewrite. Casual favors contractions. The other style measures are for review.
+- **Style profile** compares sentence length, long words, transitions and punctuation. The approximate US grade uses Flesch–Kincaid with estimated syllables. It appears for passages with at least 30 English words and two sentences. Short samples, abbreviations and technical terms can distort the estimate.
+- **Files** accepts UTF-8 plain text and Markdown up to 30,000 characters. Export saves just the rewrite. Markdown is treated as text and formatting may change. Mac file controls and themes live in **Tools**.
+
+## Privacy and limits
+
+Folio uses [local writing rules](src/wording.js). It covers common wording, grammar, spacing and typo patterns. Suggestions can change meaning, especially in quotes, technical prose or unusual punctuation. The editor limits each pass to 240 edits and 80 review notes.
+
+Folio cannot identify an author or predict a detector score. The [authorship experiment](experiments/authorship) is disabled and untrained. None of the distributed apps include it.
+
+Folio keeps the draft in memory. Hiding the Mac panel leaves it open. **Clear all** clears the draft, rewrite, samples and word target. Save work before quitting or refreshing. Clipboard history, keyboards, browser extensions, system backups and exported files are separate. The apps contain no analytics or ad scripts.
 
 ## Build from source
 
-For the browser file, use Node.js 24 from the repository root. The second command runs the wording, simulated browser and isolation tests.
+Use Node.js 24 to build the single HTML file and run the automated tests. No npm dependencies are needed.
 
 ```sh
 node build-web.js
 node --test tests/*.test.js
 ```
 
-Open `build/Folio-Offline.html`. The build bundles the editor, the wording rules and the MIT license in one file.
+Open `build/Folio-Offline.html`. Browser unit tests use a simulated interface. The [GitHub workflow](.github/workflows/checks.yml) also opens the local file in Chrome and Edge on Windows.
 
-The Windows checks use ChromeDriver and EdgeDriver to open the built HTML file from disk in a fresh browser session. To reproduce them on a Windows test machine, point `CHROMEWEBDRIVER` and `EDGEWEBDRIVER` at the directories containing the matching drivers. After building the HTML file, run
+**Mac** · Use Xcode command line tools with a macOS 15 or newer SDK. Run `sh build.sh` to compile and verify both architectures, run the engine checks and create `build/Folio-Mac.zip`. Run `Folio.app/Contents/MacOS/Folio --ui-test` in the printed build folder in a desktop session to exercise the panel with fictional text.
 
-```powershell
-node tests/windows-browser.js chrome
-node tests/windows-browser.js edge
-```
+**Windows** · From the repository root run `pwsh -File windows/build.ps1` on Windows x64 with a .NET SDK, .NET Framework 4.8 development tools and the WebView2 Runtime. The build restores the pinned WebView2 SDK, embeds the HTML editor, opens a temporary test window and creates `build/Folio-Windows-x64.zip`. Building requires internet access for dependencies. The installed editor works offline.
 
-For the Mac app, use the Xcode command line tools and a macOS 15 or newer SDK.
+**Mobile** · See [the mobile build guide](mobile/README.md).
 
-```sh
-sh build.sh
-```
+## Contributing
 
-The script compiles for the current Mac, applies and verifies an ad hoc signature, runs eight native engine checks and writes `build/Folio-Mac.zip`. To run the optional panel tests, change to the temporary directory printed by the build and run `Folio.app/Contents/MacOS/Folio --ui-test` in a logged-in desktop session.
+[Report an edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) with a short, fictional sentence and the result you expected. Issues are public. Keep real drafts, names and identifying screenshots out of them. For a wording fix, add a regression test for the affected phrase and check that quotes and links remain intact.
 
-## Contribute
-
-[Report a bad edit](https://github.com/laxdrip/folio-mac/issues/new?template=bad-edit.yml) with a short, invented sentence. Public issues are visible to everyone. Keep personal details, real drafts, screenshots and private links out of reports. For a wording fix, add a fictional example to [the tests](tests/wording.test.js) and check all three modes.
-
-Folio is free to use, share and modify under the [MIT License](LICENSE).
+Folio is available under the [MIT license](LICENSE). The Windows ZIP includes separate WebView2 redistributable terms.
