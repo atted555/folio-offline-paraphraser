@@ -32,8 +32,8 @@ sealed class Folio : Form {
         }
         base.WndProc(ref m);
     }
-    void Fail(string message) {
-        Environment.ExitCode=1;
+    void Fail(string message, int code=1) {
+        Environment.ExitCode=code;
         if (!test) MessageBox.Show(this,message,"Folio",MessageBoxButtons.OK,MessageBoxIcon.Information);
         Close();
     }
@@ -59,7 +59,13 @@ sealed class Folio : Form {
             core.Settings.IsWebMessageEnabled=false;
             core.Settings.AreBrowserAcceleratorKeysEnabled=false;
             core.NewWindowRequested += (s,e) => e.Handled=true;
-            core.NavigationStarting += (s,e) => { if(e.Uri!="about:blank")e.Cancel=true; };
+            bool firstNavigation=true;
+            core.NavigationStarting += (s,e) => {
+                if(firstNavigation && (e.Uri=="about:blank" || e.Uri.StartsWith("data:text/html",StringComparison.OrdinalIgnoreCase))){
+                    firstNavigation=false;return;
+                }
+                e.Cancel=true;
+            };
             core.DownloadStarting += (s,e) => {
                 e.Cancel=true;
                 if(test || !e.DownloadOperation.Uri.StartsWith("blob:",StringComparison.Ordinal))return;
@@ -73,6 +79,7 @@ sealed class Folio : Form {
                 }
             };
             core.NavigationCompleted += async (s,e) => {
+                if(!e.IsSuccess){ Fail("Could not load the bundled editor.",100+(int)e.WebErrorStatus);return; }
                 if(!test)return;
                 try {
                     var result=await core.ExecuteScriptAsync(@"(()=>{
@@ -84,14 +91,14 @@ sealed class Folio : Form {
                       by('clearAll').click();
                       return !by('draft').value && !by('output').value;
                     })()");
-                    if(result!="true") { Fail("Editor test failed.");return; }
+                    if(result!="true") { Fail("Editor test failed.",result=="false"?31:32);return; }
                     Environment.ExitCode=0;Close();
-                } catch { Fail("WebView test failed."); }
+                } catch { Fail("WebView test failed.",33); }
             };
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Folio.html"))
             using(var reader=new StreamReader(stream))core.NavigateToString(reader.ReadToEnd());
-        } catch {
-            Fail("Folio needs Microsoft Edge WebView2 Runtime. You can also open Folio-Offline.html directly in a desktop browser.");
+        } catch (Exception e) {
+            Fail("Folio needs Microsoft Edge WebView2 Runtime. You can also open Folio-Offline.html directly in a desktop browser.",e is WebView2RuntimeNotFoundException?40:Math.Abs(e.HResult%10000)+200);
         }
     }
     [STAThread] static int Main(string[] args) {
