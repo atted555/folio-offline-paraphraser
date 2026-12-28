@@ -29,6 +29,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: settings
+    attributes:
+      label: Word limit and sample settings
+      description: Give the numeric limit and whether you used My voice. Omit the sample itself.
+  - type: textarea
     id: example
     attributes:
       label: Fictional sentence

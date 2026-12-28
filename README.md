@@ -1,16 +1,25 @@
-# Folio · Free offline paraphraser
+# Folio · Free offline paraphraser for Mac, Windows and the web
 
 Rewrite English sentences, trim a draft to a word limit and keep the changes that sound like you. Folio runs on your device with no account, subscription, model download or draft upload.
 
-**[Get Folio 0.3](https://github.com/laxdrip/folio-offline-paraphraser/releases/tag/v0.3.0)** · [See the demo](docs/folio.gif) · [Report a bad edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) · [MIT license](LICENSE)
+**[Download Folio](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest)** · [Watch the 19-second demo](docs/folio.gif) · [Report an edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) · [What changed](CHANGELOG.md) · [MIT license](LICENSE)
+
+> **Try it in 30 seconds.** Save the [single HTML file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html), open it in a desktop browser and click **Try example**. Choose **Edits** and uncheck a suggestion to put your words back. You can turn Wi-Fi off after the download.
+
+| Original | Folio in Natural mode |
+| --- | --- |
+| It is important to note that the dog ate my homework. | The dog ate my homework. |
+| We will commence filming prior to sunrise. | We will start filming before sunrise. |
+
+Folio offers specific edits you can review. It cannot tell whether a person or AI wrote your draft or promise a different detector score.
 
 ## Download
 
 | Device | File | How to use it |
 | --- | --- | --- |
-| Windows, Mac, Linux or Chromebook | [Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Offline.html) | Save the HTML file and open it locally in a modern browser. No server or install needed. Tested in Chrome and Edge on Windows. |
-| Mac with Apple silicon or Intel, macOS 14+ | [Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Mac.zip) | Unzip, move Folio to Applications and click the pencil. Press **Control + Option + F** to toggle the panel when the shortcut is available. |
-| Windows x64 | [Windows desktop preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/v0.3.0/Folio-Windows-x64.zip) | Extract the entire ZIP into its own folder and open Folio.exe. Keep the DLLs beside the app. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. **Ctrl + Alt + F** brings the window forward when available. |
+| Windows, Mac, Linux or Chromebook | [Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) | Save the HTML file and open it locally in a modern browser. No server or install needed. Tested in Chrome and Edge on Windows. |
+| Mac with Apple silicon or Intel, macOS 14+ | [Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Mac.zip) | Unzip, move Folio to Applications and click the pencil. Press **Control + Option + F** to toggle the panel when the shortcut is available. |
+| Windows x64 | [Windows desktop preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Windows-x64.zip) | Extract the entire ZIP into its own folder and open Folio.exe. Keep the DLLs beside the app. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. **Ctrl + Alt + F** brings the window forward when available. |
 | Android, iPhone or iPad | [Mobile source previews](mobile/README.md) | For developers with Android Studio or Xcode. No store installs or phone compatibility claims yet. |
 
 The Mac build is signed locally and has no Apple notarization. The Windows preview has no publisher signature. If system policy blocks an app, use the offline HTML file or [build from source](#build-from-source). Never turn off system protections to install Folio.
@@ -52,11 +61,21 @@ If a target is too tight, Folio reports how many words remain above the limit. I
 - **Style profile** compares sentence length, long words, transitions and punctuation. The approximate US grade uses Flesch–Kincaid with estimated syllables. It appears for passages with at least 30 English words and two sentences. Short samples, abbreviations and technical terms can distort the estimate.
 - **Files** accepts UTF-8 plain text and Markdown up to 30,000 characters. Export saves just the rewrite. Markdown is treated as text and formatting may change. Mac file controls and themes live in **Tools**.
 
+## Common questions
+
+**What if I do not see a rewrite?** Folio keeps your original when none of the rules apply. Check that Natural or Casual is selected. Try the built-in example with the word limit removed.
+
+**Which download should I use?** The browser file works on all four desktop platforms listed above. Choose the Mac app for the menu bar or the Windows preview for a separate desktop window. If a system shortcut is already in use, open the app directly.
+
+**How do I update?** Export your rewrite and save your original first. Download the latest file, close the old version and open the new one. Folio has no background updater.
+
+**Can I verify a download?** Compare the SHA-256 value in the release notes with the value for your file. In the folder containing the download, run `shasum -a 256 Folio-Mac.zip` on macOS or `Get-FileHash .\Folio-Windows-x64.zip -Algorithm SHA256` in Windows PowerShell.
+
 ## Privacy and limits
 
 Folio uses [local writing rules](src/wording.js). It covers common wording, grammar, spacing and typo patterns. Suggestions can change meaning, especially in quotes, technical prose or unusual punctuation. The editor limits each pass to 240 edits and 80 review notes.
 
-Folio cannot identify an author or predict a detector score. The [authorship experiment](experiments/authorship) is disabled and untrained. None of the distributed apps include it.
+The [authorship experiment](experiments/authorship) is disabled and untrained. None of the distributed apps include it.
 
 Folio keeps the draft in memory. Hiding the Mac panel leaves it open. **Clear all** clears the draft, rewrite, samples and word target. Save work before quitting or refreshing. Clipboard history, keyboards, browser extensions, system backups and exported files are separate. The apps contain no analytics or ad scripts.
 
@@ -78,6 +97,8 @@ Open `build/Folio-Offline.html`. Browser unit tests use a simulated interface. T
 **Mobile** · See [the mobile build guide](mobile/README.md).
 
 ## Contributing
+
+[Read the contributor guide](CONTRIBUTING.md) for tests and privacy checks. [Report an app problem](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=app-problem.yml) if a file, window or control does not work.
 
 [Report an edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) with a short, fictional sentence and the result you expected. Issues are public. Keep real drafts, names and identifying screenshots out of them. For a wording fix, add a regression test for the affected phrase and check that quotes and links remain intact.
 

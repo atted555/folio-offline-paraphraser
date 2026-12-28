@@ -112,18 +112,18 @@ header .buttons:first-child{gap:13px}
 <div class="top"><p>How much should change?</p><div class="tabs" aria-label="Editing style" id="modes"><button>Light</button><button>Natural</button><button>Casual</button></div></div>
 <div class="row" id="goalRow">
 <label for="targetWords">Word limit</label>
-<input type="number" id="targetWords" min="1" max="30000" step="1" inputmode="numeric" placeholder="None">
+<input type="number" id="targetWords" aria-describedby="targetNote" min="1" max="30000" step="1" inputmode="numeric" placeholder="None">
 <button id="fit">Apply</button><button id="unfit" hidden>Remove limit</button>
 <span role="status" id="targetNote"></span>
 </div>
 <div id="ioError" role="alert"></div>
 <div class="panes"><article>
 <div class="row"><label for="draft">Original</label><small id="inStats"></small></div>
-<textarea id="draft" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Paste your writing here, or try the example."></textarea>
+<textarea id="draft" aria-describedby="limit" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Paste your writing here, or try the example."></textarea>
 <div class="row"><small id="limit">Up to 30,000 characters</small><div class="buttons"><input id="openFile" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden><button id="importFile">Open file</button><button id="example">Try example</button><button id="clear" hidden>Clear draft</button></div></div>
 </article><article>
 <div class="row"><label for="output">Rewrite</label><small id="outStats"></small></div>
-<textarea id="output" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Your editable rewrite will appear here."></textarea>
+<textarea id="output" aria-describedby="wordStatus" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="Your editable rewrite will appear here."></textarea>
 <div class="row"><small id="wordStatus" role="status"></small><div class="buttons"><button id="reset" hidden>Reset</button><button id="download" disabled>Save .txt</button><button id="saveMD" disabled>Save .md</button><button id="copy" class="dark" disabled>Copy rewrite</button></div></div>
 </article></div>
 <article id="bottom">
@@ -136,10 +136,10 @@ header .buttons:first-child{gap:13px}
 <p id="advice"></p>
 <p class="aside">Grade estimates use English word and sentence lengths and estimated syllables. Use 30 words and two sentences or more. Long words have seven or more characters. Transitions count common sentence starters. Punctuation counts colons, semicolons, dashes, exclamation and question marks.</p>
 </details></article>
-<footer><span>Style suggestions only. AI detection is off.</span><span>Free under MIT · No uploads or saved history</span></footer>
+<footer><span>Folio suggests wording changes. It cannot identify who wrote a passage.</span><span>Free under MIT · No uploads or saved history</span></footer>
 <dialog id="sheet" aria-labelledby="vlabel"><label id="vlabel" for="sample">My voice</label>
 <p class="aside" id="voiceInfo">Add examples separated by blank lines, up to 4,000 characters total. Folio uses spelling and contractions for edits. Open the style profile to compare sentence length, vocabulary, transitions and punctuation.</p>
-<textarea id="sample" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="A paragraph in your own words…"></textarea>
+<textarea id="sample" aria-describedby="voiceInfo sampleError" spellcheck="false" autocomplete="off" autocorrect="off" data-gramm="false" placeholder="A paragraph in your own words…"></textarea>
 <div class="row"><button id="remove">Remove sample</button><div class="buttons"><button id="cancel">Cancel</button><button id="use" class="dark">Use samples</button></div></div><p class="aside" id="sampleError" role="status"></p></dialog>
 </main>
 <script>

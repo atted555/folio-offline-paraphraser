@@ -99,7 +99,7 @@ const Writing = (() => {
 
   const pairs=[['do not',"don't"],['did not',"didn't"],['does not',"doesn't"],['is not',"isn't"],['are not',"aren't"],['was not',"wasn't"],['were not',"weren't"],['cannot',"can't"],['could not',"couldn't"],['would not',"wouldn't"],['will not',"won't"],['we are',"we're"],['they are',"they're"],['you are',"you're"],['I am',"I'm"],['I will',"I'll"]];
   const spell=[['color','colour'],['colors','colours'],['favorite','favourite'],['favorites','favourites'],['organize','organise'],['realize','realise'],['center','centre'],['behavior','behaviour'],['honor','honour']];
-  const protectedRE=/(?:\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60\n]*\x60|“[^“”]*”|"[^"\n]*"|‘[^‘’\n]*’|(?<!\w)'[^'\n]+'(?!\w)|https?:\/\/\S+|www\.\S+|[\w.+-]{1,128}@[\w.-]{1,255}\.\w+|\[[^\[\]\n]*\]|\([^()\n]{0,300}\d{4}[^()\n]{0,300}\)|<[^<>\n]+>|(?:[$£€+-]?\d[\d,.:/\-]*\d|[$£€+-]?\d)(?:%|[a-zA-Z]+)?)/gu;
+  const protectedRE=/(?:\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60\n]*\x60|“(?:[^“”]|“[^“”]*”)*”|"[^"\n]*"|‘(?:[^‘’\n]|’(?=[\p{L}\p{N}]))*’|(?<![\p{L}\p{N}])'(?:[^'\n]|'(?=[\p{L}\p{N}]))+'(?![\p{L}\p{N}])|https?:\/\/\S+|www\.\S+|[\w.+-]{1,128}@[\w.-]{1,255}\.\w+|\[[^\[\]\n]*\]|\([^()\n]{0,300}\d{4}[^()\n]{0,300}\)|<[^<>\n]+>|(?:[$£€+-]?\d[\d,.:/\-]*\d|[$£€+-]?\d)(?:%|[a-zA-Z]+)?)/gu;
   function spans(text) {return Array.from(text.matchAll(protectedRE),m=>[m.index,m.index+m[0].length,m[0]]);}
   const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
   const adapt=(source,value)=>/^[A-Z]/.test(source)?cap(value):value;
@@ -227,17 +227,29 @@ const Writing = (() => {
         const word=after.match(/^[a-z][a-z'’\-]*/i)[0];
         const phrase=re.exec(after);
         let first=word, rewrite=cap(word);
-        if(phrase&&phrase.index===0&&canEdit(phrase[0],after.slice(phrase[0].length))){
+        if(phrase&&phrase.index===0&&canEdit(phrase[0],start+n)){
           first=phrase[0];rewrite=cap(entries.get(first.toLowerCase()));
         }
         add(start,start+n+first.length,rewrite,'Start with the main point');
         if(changes.length>=240)break;
       }
     }
-    function canEdit(value,tail){
+    function canEdit(value,start){
+      const end=start+value.length;
+      const tail=text.slice(end,end+64);
+      const left=text.slice(Math.max(0,start-160),start);
+      // JS word boundaries split accented text and compounds. Do not edit a fragment.
+      if(/[\p{L}\p{M}\p{N}_-]$/u.test(left)||/^[\p{L}\p{M}\p{N}_-]/u.test(tail))return false;
+      // "Can" replaces a finite verb, never an infinitive or the verb after "do".
+      // Restrict the guard to this clause so the next sentence can still be shortened.
+      if(/^(?:has|have) the (?:ability|capacity|potential) to$/i.test(value)){
+        const clause=left.split(/[.!?;,:\n]/).pop().trim();
+        if(!clause || /\b(?:(?:do|does|did|will|would|can|could|must|may|might|should|shall|need|dare)(?:n['’]t)?|won['’]t|can['’]t|cannot|not|to|never|hardly|barely|without)\b(?:\s+[\p{L}’'-]+){0,5}$/iu.test(clause))return false;
+        if(/(?:['’](?:ll|d|ve)|n['’]t)$/i.test(clause))return false;
+      }
       if(value.toUpperCase()===value||/[A-Z]/.test(value.slice(1)))return false;
       if(/^(we are|you are|they are|I am|I will)$/i.test(value)&&/^(?:\s*(?:$|[.?!,;:])| not\b)/i.test(tail))return false;
-      if(/^(are not|is not|will not|do not|did not|would not|could not|should not|must not|was not|were not)$/i.test(value)&&/^\s+only\b/i.test(tail))return false;
+      if(/^(are not|is not|will not|do not|does not|did not|would not|could not|should not|must not|was not|were not|have not|has not|had not|cannot)$/i.test(value)&&/^\s+only\b/i.test(tail))return false;
       if(/^(color|center|honor|favo[u]?rite|colour|centre|honour)$/i.test(value)&&/^[A-Z]/.test(value))return false;
       return true;
     }
@@ -245,7 +257,7 @@ const Writing = (() => {
     for(const m of text.matchAll(re)){
       if(changes.length>=240)break;
       const end=m.index+m[0].length;
-      if(canEdit(m[0],text.slice(end,end+35)))add(m.index,end,adapt(m[0],entries.get(m[0].toLowerCase())),/[’']/.test(m[0]+entries.get(m[0].toLowerCase()))?'Contraction preference':spell.some(pair=>pair.includes(m[0].toLowerCase()))?'Sample spelling':'Shorter wording');
+      if(canEdit(m[0],m.index))add(m.index,end,adapt(m[0],entries.get(m[0].toLowerCase())),/[’']/.test(m[0]+entries.get(m[0].toLowerCase()))?'Contraction preference':spell.some(pair=>pair.includes(m[0].toLowerCase()))?'Sample spelling':'Shorter wording');
     }
     for(const m of text.matchAll(/\b(the|a|to|and|of|in|for|on|with|from|this)[ \t]+\1\b/gi)){
       if(changes.length>=240)break;add(m.index,m.index+m[0].length,m[1],'Repeated word');
@@ -262,7 +274,7 @@ const Writing = (() => {
         for(const m of text.matchAll(fit)){
           const before=m[0],after=adapt(before,opts.get(before.toLowerCase()));
           const saved=words(before).length-words(after).length;
-          if(saved>0 && canEdit(before,text.slice(m.index+before.length,m.index+before.length+30)))choices.push({start:m.index,before,after,saved});
+          if(saved>0 && canEdit(before,m.index))choices.push({start:m.index,before,after,saved});
         }
         choices.sort((a,b)=>b.saved-a.saved||a.start-b.start);
         for(const c of choices){

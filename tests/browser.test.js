@@ -2,7 +2,7 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../build/Folio-Offline.html'),'utf8');
-const panel=()=>{
+const panel=(confirm=()=>true)=>{
   let exported='', copied='';
   const elements={};
   function createElement(tag){
@@ -17,7 +17,7 @@ const panel=()=>{
   for(const m of html.matchAll(/<(\w+)[^>]*? id="([^"]+)"/g))elements[m[2]]=createElement(m[1]);
   for(const id of ['tabs','modes'])elements[id].children=Array.from({length:3},()=>createElement('button'));
   const context=vm.createContext({document:{getElementById:id=>elements[id],createElement},
-    navigator:{clipboard:{writeText:async s=>{copied=s;}}},window:{confirm:()=>true},
+    navigator:{clipboard:{writeText:async s=>{copied=s;}}},window:{confirm},
     Blob,TextDecoder,URL:{createObjectURL(blob){exported=blob;return 'blob:demo';},revokeObjectURL(){}},
     setTimeout(fn){fn();},clearTimeout(){}});
   for(const [,src] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(src,context);
@@ -88,4 +88,46 @@ test('style summaries and Markdown exports never contain sample prose',async()=>
   assert.ok(!JSON.stringify(el.styleRows).includes('AmberCandle'));
   el.saveMD.click();assert.equal(await downloaded(),el.output.value);
   el.clearAll.click();assert.equal(el.sample.value+el.advice.textContent,'');
+});
+
+test('manual changes survive cancelled clear, mode, target and sample actions',()=>{
+  const {el}=panel(()=>false);
+  el.example.click();el.targetWords.value='21';el.fit.click();
+  el.output.value='Handwritten ending.';el.output.oninput();
+  const draft=el.draft.value;
+  el.clear.click();el.clearAll.click();el.reset.click();el.modes.children[2].click();
+  el.voice.click();el.sample.value='A fictional sample.';el.use.click();
+  assert.equal(el.sheet.open,true);el.cancel.click();
+  el.targetWords.value='5';el.fit.click();
+  assert.equal(el.targetWords.value,'21');
+  assert.equal(el.draft.value,draft);
+  assert.equal(el.output.value,'Handwritten ending.');
+  assert.equal(el.modes.children[1]['aria-pressed'],'true');
+});
+test('the latest import wins even when the first file is slower',async()=>{
+  const {el}=panel();let first;
+  el.openFile.files=[{name:'one.md',size:10,arrayBuffer:()=>new Promise(r=>{first=r;})}];
+  const slow=el.openFile.onchange();
+  el.openFile.files=[{name:'two.txt',size:11,arrayBuffer:async()=>new TextEncoder().encode('Latest file').buffer}];
+  await el.openFile.onchange();
+  first(new TextEncoder().encode('First file').buffer);await slow;
+  assert.equal(el.draft.value,'Latest file');
+  assert.equal(el.output.value,'Latest file');
+});
+test('a rewrite that grows past the limit keeps the original and reports why',()=>{
+  const {el}=panel();
+  el.draft.value='We met a friend. '.repeat(1764)+'alot alot   ';
+  assert.equal(el.draft.value.length,30000);
+  el.draft.oninput();
+  assert.match(el.ioError.textContent,/30,000/);
+  assert.equal(el.output.value,el.draft.value);
+  el.draft.value='alot';el.draft.oninput();
+  assert.equal(el.ioError.textContent,'');assert.equal(el.output.value,'a lot');
+});
+test('applying the same valid target clears an earlier invalid value warning',()=>{
+  const {el}=panel();el.example.click();
+  el.targetWords.value='24';el.fit.click();el.targetWords.value='0';el.fit.click();
+  assert.match(el.targetNote.textContent,/whole number/);
+  el.targetWords.value='24';el.fit.click();
+  assert.match(el.targetNote.textContent,/Within limit/);
 });

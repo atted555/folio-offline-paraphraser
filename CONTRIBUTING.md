@@ -1,0 +1,29 @@
+# Contributing to Folio
+
+Start with a fictional sentence and a small change. A useful bug report can be as short as “In Natural mode with no target, ‘I do not have the ability to dance’ should keep the negative wording.”
+
+## Pick the right place
+
+- [Report an incorrect rewrite](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) with the mode, word limit and expected result.
+- [Report an app problem](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=app-problem.yml) with steps someone else can repeat.
+- Keep private drafts, names, emails, screenshots of your desktop, account tokens and full file paths out of public issues and pull requests.
+
+## Run the shared tests
+
+Use Node.js 24. There is no package installation step.
+
+```sh
+node mobile/build.js
+node --test tests/*.test.js
+```
+
+Open `build/Folio-Offline.html` locally. Try the built-in example, reject one edit, type your own ending and cancel a mode change. Confirm that the ending survives. Test with Wi-Fi off and a narrow window.
+
+## Change a rule
+
+1. Add a failing example to `tests/paraphraser.test.js` or `tests/wording.test.js`. Include a similar sentence that should stay unchanged.
+2. Change `src/wording.js`. Keep UTF-16 ranges relative to the original. Check alternatives with a word limit, a negative, a quotation and an emoji.
+3. Exercise the editor with a fictional draft. Keep suggestions individually reversible. Add a browser regression test for interface changes.
+4. Run the tests again. For native changes, follow the [build instructions](README.md#build-from-source) and list the platforms you actually tested.
+
+Keep generated binaries, samples and personal signing settings out of commits. Folio works without accounts, network calls, tracking or a model. The experimental directory stays separate from the shipping editor.

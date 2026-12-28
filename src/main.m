@@ -31,7 +31,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 @property(strong) NSSegmentedControl *checkTabs;
 @property(copy) NSArray *hits;
 @property NSUInteger hit;
-@property NSInteger goal;
+@property NSInteger goal,appliedMode;
 @property(strong) NSView *tools;
 @property(strong) NSTextField *goalField,*goalMessage,*shortcutLabel;
 @property(strong) NSTextView *summary;
@@ -264,7 +264,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     NSNumber *size=nil;[panel.URL getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
     NSString *value=size&&size.unsignedLongLongValue<=120000?[NSString stringWithContentsOfURL:panel.URL encoding:NSUTF8StringEncoding error:nil]:nil;
     value=[[value stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"] stringByReplacingOccurrencesOfString:@"\r" withString:@"\n"];
-    if(!value.length||value.length>MaxDraft||[value rangeOfString:@"\0"].location!=NSNotFound){
+    if(![value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length||value.length>MaxDraft||[value rangeOfString:@"\0"].location!=NSNotFound){
         self.goalMessage.stringValue=@"Choose a UTF-8 text file with 1 to 30,000 characters.";return;
     }
     self.source.string=value;[self refresh];[self closeTools:nil];
@@ -395,6 +395,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 - (void)refresh {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refresh) object:nil];
     NSString *s=self.source.string;
+    self.appliedMode=self.mode.selectedSegment;
     self.review.title=@"Review edits";self.custom=NO;self.sendToClipboard.title=@"Copy rewrite";
     self.blocked=[NSMutableIndexSet indexSet];self.changes=@[];self.hint=@"";
     self.checkButton.enabled=s.length>0 && s.length<=MaxDraft;
@@ -427,6 +428,14 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
         [self.source.layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName value:[NSColor.systemOrangeColor colorWithAlphaComponent:.22] forCharacterRange:NSMakeRange(a,b-a)];
     }
     [out appendString:[src substringFromIndex:at]];
+    if(out.length>MaxDraft){
+        [self clearHighlights:self.source];
+        [self.blocked addIndexesInRange:NSMakeRange(0,self.changes.count)];
+        self.result.string=src;self.result.editable=YES;self.sendToClipboard.enabled=YES;
+        self.status.stringValue=@"Original kept";
+        self.notice.stringValue=@"This rewrite would exceed 30,000 characters. Try a shorter section.";
+        return;
+    }
     self.result.string=out;self.result.editable=YES;self.sendToClipboard.enabled=out.length>0;
     [self.result scrollRangeToVisible:NSMakeRange(0,0)];
     for(NSValue *v in ranges)[self.result.layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName value:[NSColor.systemGreenColor colorWithAlphaComponent:.20] forCharacterRange:v.rangeValue];
@@ -449,11 +458,22 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
         self.voiceNote.stringValue=[NSString stringWithFormat:@"%lu of 4,000 characters",(unsigned long)self.voice.string.length];
     }
 }
-- (void)modeChanged:(id)sender {[self refresh];}
+- (BOOL)mayRebuild {
+    return !self.custom || [self allowReplace:@"Replace your manual edits with a new rewrite?"];
+}
+- (BOOL)textView:(NSTextView *)view shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)value {
+    return view!=self.source || !value || [self mayRebuild];
+}
+- (void)modeChanged:(id)sender {
+    if(self.mode.selectedSegment==self.appliedMode)return;
+    if(![self mayRebuild]){self.mode.selectedSegment=self.appliedMode;return;}
+    [self refresh];
+}
 - (void)pasteDraft:(id)sender {
     NSString *s=[NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
     if(!s.length){self.notice.stringValue=@"Copy some text first, then click Paste.";return;}
     if(s.length>MaxDraft){self.notice.stringValue=@"Clipboard text is too long. Copy up to 30,000 characters.";return;}
+    if(![self mayRebuild])return;
     self.source.string=s;[self.source scrollRangeToVisible:NSMakeRange(0,0)];[self refresh];
 }
 - (void)copyDraft:(id)sender {
@@ -464,9 +484,11 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     if(!ok)self.notice.stringValue=@"Select the rewrite and press ⌘C.";
 }
 - (void)clearDraft:(id)sender {
+    if(sender && self.custom && ![self allowReplace:@"Clear the draft and your manual edits?"])return;
     self.source.string=@"";[self refresh];[self.source.window makeFirstResponder:self.source];
 }
 - (void)clearAll:(id)sender {
+    if(sender && self.custom && ![self allowReplace:@"Clear the draft, manual edits, word limit and samples?"])return;
     self.goal=0;self.summary.string=@"";self.goalField.stringValue=@"";
     self.voiceText=@"";self.voice.string=@"";self.voiceButton.title=@"My voice";
     [self clearDraft:nil];self.notice.stringValue=@"Draft and sample cleared. Clipboard contents are unchanged.";
@@ -482,7 +504,10 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
 }
 - (void)useVoice:(id)sender {
     if(self.voice.string.length>4000){self.voiceNote.stringValue=@"Use up to 4,000 characters.";return;}
-    self.voiceText=[self.voice.string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *next=[self.voice.string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if([next isEqualToString:self.voiceText]){[self cancelVoice:nil];return;}
+    if(![self mayRebuild])return;
+    self.voiceText=next;
     self.voiceButton.title=self.voiceText.length?@"My voice ✓":@"My voice";
     [self cancelVoice:nil];[self refresh];
 }
@@ -493,7 +518,7 @@ static NSString * const Example = @"In today’s fast-paced world, it is importa
     [self displayChanges];
 }
 - (void)reviewEdits:(id)sender {
-    if(self.custom){[self refresh];return;}
+    if(self.custom){if([self mayRebuild])[self refresh];return;}
     NSMenu *menu=[[NSMenu alloc] initWithTitle:@"Review edits"];
     [menu addItemWithTitle:@"Uncheck an edit to keep your wording" action:nil keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];
@@ -625,6 +650,14 @@ static int checks(Sheet *app){
     [app showTools:nil];app.goalField.stringValue=@"1";[app applyGoal:nil];
     if(![app.notice.stringValue containsString:@"over"])return 14;
     [app clearAll:nil];if(app.goal||app.summary.string.length)return 15;
+    app.source.string=@"I do not have the ability to dance.";[app refresh];
+    if(![app.result.string isEqual:app.source.string])return 16;
+    app.result.string=@"Manual ending.";app.custom=YES;
+    [app modeChanged:nil];[app showVoice:nil];[app useVoice:nil];
+    if(!app.custom||![app.result.string isEqual:@"Manual ending."])return 17;
+    [app clearAll:nil];
+    app.source.string=[@"alot " stringByPaddingToLength:MaxDraft withString:@"x " startingAtIndex:0];[app refresh];
+    if(![app.result.string isEqual:app.source.string]||![app.notice.stringValue containsString:@"30,000"])return 18;
     puts("Native tests passed. No clipboard access.");return 0;
 }
 int main(int argc,const char *argv[]){

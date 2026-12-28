@@ -61,3 +61,41 @@ test('style advice compares longer drafts against shorter sample sentences',()=>
   const r=review('We stayed on the trail by the lake until the sun went down and then we went home for the evening.', 'I like the rain. '.repeat(10));
   assert.ok(r.style.advice.some(x=>x.includes('longer')));
 });
+
+test('ability and capacity preserve an auxiliary, question, or infinitive',()=>{
+  for(const text of [
+    'I do not have the ability to dance.', 'We will have the ability to call.',
+    'Do you have the ability to swim?', 'Did the team have the ability to stop?',
+    'I want to have the ability to choose.', 'They might still have the capacity to help.',
+    'She may have the ability to cook.', 'We don’t have the ability to wait.',
+    'She does not have the ability to swim.', 'They did have the capacity to act.',
+    'I would have the ability to leave.', 'To have the ability to read is a gift.'
+  ])for(const goal of [0,1])assert.equal(fit(text,goal),text);
+  assert.equal(fit('I do not have the ability to dance.',1,2),"I don't have the ability to dance.");
+  assert.equal(fit('I have the ability to swim. She has the ability to cook.'),'I can swim. She can cook.');
+  assert.equal(fit('The team has the capacity to act.',1),'The team can act.');
+});
+test('no partial word edits across Unicode, hyphens or possessives',()=>{
+  for(const text of ['Re-utilize the box.', 'éutilize the box.', 'Utilize-based tasks.', 'She edits the user’s manual.']){
+    assert.equal(fit(text,1),text);
+  }
+  assert.equal(fit('💡 We utilize the map.'),'💡 We use the map.');
+});
+test('word goals keep negative qualifiers and full sentence context',()=>{
+  assert.equal(fit('We are not able to wait.',1),'We are not able to wait.');
+  assert.equal(fit('They have the ability to act. We do not have the ability to wait.',1),'They can act. We do not have the ability to wait.');
+  assert.equal(fit('We have the ability to sing, but do not have the ability to dance.',1),'We can sing, but do not have the ability to dance.');
+  assert.equal(fit('“We have the ability to go.” They will have the ability to stay.',1),'“We have the ability to go.” They will have the ability to stay.');
+});
+test('preserve code and nested quotation marks, including contractions',()=>{
+  const text='“It’s a “teh” example. We utilize maps.” We utilize maps.';
+  assert.equal(fit(text),'“It’s a “teh” example. We utilize maps.” We use maps.');
+  assert.equal(fit('‘I don’t utilize maps,’ she said.'),'‘I don’t utilize maps,’ she said.');
+  assert.equal(fit("'I don't utilize maps,' she said."),"'I don't utilize maps,' she said.");
+  assert.equal(fit('‘We utilize maps.’ We utilize maps.'),'‘We utilize maps.’ We use maps.');
+});
+test('the strongest mode keeps a negative contrast and does not split a word',()=>{
+  assert.equal(fit('She does not only sing.',0,2),'She does not only sing.');
+  assert.equal(fit('They have not only danced but sung.',0,2),'They have not only danced but sung.');
+  assert.equal(fit('Yes, I am! We are.',0,2),'Yes, I am! We are.');
+});

@@ -51,7 +51,10 @@ $('fit').onclick=()=>{
     $('targetNote').textContent='Choose a whole number from 1 to 30,000.';return;
   }
   if(next!==goal && approve()){goal=next;refresh();}
-  else $('targetWords').value=goal?String(goal):'';
+  else {
+    $('targetWords').value=goal?String(goal):'';
+    updateGoal(rewrite.disabled||rewrite.value.length>30000?null:Writing.review(rewrite.value).words);
+  }
 };
 $('targetWords').onkeydown=e=>{if(e.key==='Enter')$('fit').click();};
 $('unfit').onclick=()=>{$('targetWords').value='';$('fit').click();};
@@ -63,7 +66,7 @@ function theme(){
 $('theme').onchange=theme;night?.addEventListener('change',theme);theme();
 $('importFile').onclick=()=>$('openFile').click();
 $('openFile').onchange=async()=>{
-  const f=$('openFile').files[0],v=version;
+  const f=$('openFile').files[0],v=++version;
   $('openFile').value='';$('ioError').textContent='';
   if(!f)return;
   if(!/\.(txt|md|markdown)$/i.test(f.name)||f.size>120000){
@@ -126,6 +129,16 @@ function apply(){
     if(off.has(i))continue;
     const c=changes[i];text=text.slice(0,c.start)+c.after+text.slice(c.end);
   }
+  if(text.length>30000){
+    rewrite.value=original.value;
+    off.clear();
+    changes.forEach((_,i)=>off.add(i));
+    manual=false;
+    review();
+    $('ioError').textContent='The rewrite would exceed 30,000 characters. Kept your original. Try a shorter section.';
+    return;
+  }
+  $('ioError').textContent='';
   rewrite.value=text;manual=false;review();
 }
 function blank(){
@@ -143,7 +156,7 @@ function refresh(){
   changes=Writing.edit(original.value,level,voice,goal).changes;
   rewrite.disabled=false;apply();
 }
-function approve(){return !manual||window.confirm('Regenerate the rewrite? This replaces your manual edits.');}
+function approve(){return !manual||window.confirm('This will replace your manual edits. Continue?');}
 original.onbeforeinput=e=>{if(manual&&!approve())e.preventDefault();};
 original.oninput=()=>{blank();timer=setTimeout(refresh,130);};
 rewrite.oninput=()=>{
@@ -172,8 +185,9 @@ function useSample(value) {
 }
 $('use').onclick=()=>useSample($('sample').value.trim());
 $('remove').onclick=()=>useSample('');
-$('clear').onclick=()=>{original.value='';tab=0;refresh();original.focus();};
-$('clearAll').onclick=()=>{goal=0;$('targetWords').value='';voice='';$('sample').value='';$('voice').textContent='My voice';$('clear').click();};
+function clearDraft(){original.value='';tab=0;refresh();original.focus();}
+$('clear').onclick=()=>{if(approve())clearDraft();};
+$('clearAll').onclick=()=>{if(!approve())return;goal=0;$('targetWords').value='';voice='';$('sample').value='';$('voice').textContent='My voice';clearDraft();};
 $('copy').onclick=async()=>{
   const v=version;
   try{

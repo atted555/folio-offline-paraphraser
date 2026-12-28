@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS("17.0")],
     products: [
         .iOSApplication(name: "Folio", targets: ["AppModule"], bundleIdentifier: "org.folio.offline",
-            teamIdentifier: "", displayVersion: "0.3.0", bundleVersion: "3",
+            teamIdentifier: "", displayVersion: "0.3.1", bundleVersion: "4",
             appIcon: .placeholder(icon: .pencil), accentColor: .presetColor(.green),
             supportedDeviceFamilies: [.phone, .pad],
             supportedInterfaceOrientations: [.portrait, .landscapeLeft, .landscapeRight, .portraitUpsideDown(.when(deviceFamilies: [.pad]))])
