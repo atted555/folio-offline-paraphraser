@@ -171,7 +171,7 @@ rewrite.oninput=()=>{
 };
 modes.forEach((el,i)=>el.onclick=()=>{if(i!==level&&approve()){level=i;refresh();}});
 tabs.forEach((el,i)=>el.onclick=()=>{tab=i;active(tabs,i);if(!rewrite.disabled&&rewrite.value.length<=30000)review();});
-$('example').onclick=()=>{original.value=demo;refresh();};
+$('example').onclick=()=>{original.value=demo;refresh();rewrite.scrollIntoView({block:'nearest'});};
 $('reset').onclick=()=>{if(approve()){clearTimeout(timer);apply();}};
 $('voice').onclick=()=>{$('sample').value=voice;$('sampleError').textContent='';$('sheet').showModal();};
 $('sheet').onclose=()=>{$('sample').value='';};
@@ -205,5 +205,6 @@ function save(suffix){
 };
 $('download').onclick=()=>save('txt');
 $('saveMD').onclick=()=>save('md');
+$('siteLinks').hidden=!(typeof location==='object'&&/^https?:$/.test(location.protocol));
 refresh();
 })();

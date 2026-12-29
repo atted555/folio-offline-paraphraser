@@ -2,9 +2,13 @@
 
 Rewrite English sentences, trim a draft to a word limit and keep the changes that sound like you. Folio runs on your device with no account, subscription, model download or draft upload.
 
-**[Download Folio](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest)** · [Watch the 19-second demo](docs/folio.gif) · [Report an edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) · [What changed](CHANGELOG.md) · [MIT license](LICENSE)
+**[Try Folio in your browser](https://laxdrip.github.io/folio-offline-paraphraser/)** · **[Download Folio](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest)** · [Watch the 19-second demo](docs/folio.gif) · [Report an edit](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) · [What changed](CHANGELOG.md) · [MIT license](LICENSE)
 
-> **Try it in 30 seconds.** Save the [single HTML file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html), open it in a desktop browser and click **Try example**. Choose **Edits** and uncheck a suggestion to put your words back. You can turn Wi-Fi off after the download.
+> **Try it in 30 seconds.** Open the [live demo](https://laxdrip.github.io/folio-offline-paraphraser/) on a phone or computer and click **Try example**. Choose **Edits** and uncheck a suggestion to put your words back. For offline use, save the [single HTML file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) and open it locally. You can turn Wi-Fi off after that download.
+
+<p align="center">
+  <img src="docs/folio.gif" width="420" alt="The built-in example switches from Light to Natural to Casual. Writing check locates a lead-in and a wordy phrase, then compares both versions.">
+</p>
 
 | Original | Folio in Natural mode |
 | --- | --- |
@@ -17,6 +21,7 @@ Folio offers specific edits you can review. It cannot tell whether a person or A
 
 | Device | File | How to use it |
 | --- | --- | --- |
+| Phone, tablet or computer browser | [Live demo](https://laxdrip.github.io/folio-offline-paraphraser/) | Open the page and tap **Try example**. The draft stays in the tab. Use this when you want to try Folio immediately. |
 | Windows, Mac, Linux or Chromebook | [Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) | Save the HTML file and open it locally in a modern browser. No server or install needed. Tested in Chrome and Edge on Windows. |
 | Mac with Apple silicon or Intel, macOS 14+ | [Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Mac.zip) | Unzip, move Folio to Applications and click the pencil. Press **Control + Option + F** to toggle the panel when the shortcut is available. |
 | Windows x64 | [Windows desktop preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Windows-x64.zip) | Extract the entire ZIP into its own folder and open Folio.exe. Keep the DLLs beside the app. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. **Ctrl + Alt + F** brings the window forward when available. |
@@ -39,13 +44,6 @@ Choose **Try example** in an empty editor. The full example goes from 35 words t
   <img src="docs/natural.png" width="41%" alt="Folio shortens the sample in four highlighted edits.">
   <img src="docs/tools.png" width="41%" alt="Mac writing tools showing a 22-word limit, a style profile and export controls.">
 </p>
-
-<details>
-<summary>Watch the 19-second Mac demo</summary>
-
-<img src="docs/folio.gif" width="420" alt="The built-in example switches from Light to Natural to Casual. Writing check locates a lead-in and a wordy phrase, then compares both versions.">
-
-</details>
 
 ## Try a word limit
 
@@ -88,7 +86,7 @@ node build-web.js
 node --test tests/*.test.js
 ```
 
-Open `build/Folio-Offline.html`. Browser unit tests use a simulated interface. The [GitHub workflow](.github/workflows/checks.yml) also opens the local file in Chrome and Edge on Windows.
+Open `build/Folio-Offline.html`. Browser unit tests use a simulated interface. The [GitHub workflow](.github/workflows/checks.yml) also opens the local file in Chrome and Edge on Windows. Pushes to `main` publish the same editor to the [live demo](https://laxdrip.github.io/folio-offline-paraphraser/) through [GitHub Pages](.github/workflows/pages.yml).
 
 **Mac** · Use Xcode command line tools with a macOS 15 or newer SDK. Run `sh build.sh` to compile and verify both architectures, run the engine checks and create `build/Folio-Mac.zip`. Run `Folio.app/Contents/MacOS/Folio --ui-test` in the printed build folder in a desktop session to exercise the panel with fictional text.
 
