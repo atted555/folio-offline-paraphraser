@@ -29,6 +29,24 @@ Folio offers specific edits you can review. It cannot tell whether a person or A
 
 The Mac build is signed locally and has no Apple notarization. The Windows preview has no publisher signature. If system policy blocks an app, use the offline HTML file or [build from source](#build-from-source). Never turn off system protections to install Folio.
 
+### First time opening Folio on Mac?
+
+macOS may say Apple could not verify that Folio is free of malware, or that the developer cannot be verified. Folio is free and open-source. The Mac app is signed on the build machine without a paid Apple Developer ID or Apple notarization, so Gatekeeper shows that warning. It is not malware. You can inspect the source in this repository or [check the SHA-256](#common-questions) of the download.
+
+**System Settings (macOS 14 and 15, no Terminal needed)**
+
+1. Unzip `Folio-Mac.zip`, drag `Folio.app` into **Applications**, and double-click it once.
+2. When macOS shows the warning, click **Done**. Do not click **Move to Trash**.
+3. Open **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to Folio, and confirm with Touch ID or your password.
+
+**Terminal one-liner**
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Folio.app
+```
+
+Then open Folio from Applications. Do not disable macOS system protections globally. [Folio-Offline.html](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) or building from source with `sh build.sh` avoids the popup completely.
+
 ## See a real rewrite
 
 Choose **Try example** in an empty editor. The full example goes from 35 words to 21 in Natural mode. Here’s what happens to the first sentence.

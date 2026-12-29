@@ -38,6 +38,21 @@ test('portable file has no network, model or storage dependencies',()=>{
   assert.match(html,/Get Mac menu bar app &amp; offline builds/);
   assert.match(html,/Star on GitHub/);
   assert.match(html,/id="siteLinks"/);
+  assert.match(html,/id="macOpenHelp"/);
+  assert.match(html,/Mac blocked the app\? How to open/);
+  assert.match(html,/click <strong>Done<\/strong> \(not Move to Trash\)/);
+  assert.match(html,/Open Anyway/);
+  assert.match(html,/xattr -dr com\.apple\.quarantine \/Applications\/Folio\.app/);
+});
+test('README tells Mac users how to open Folio the first time',()=>{
+  const readme=fs.readFileSync(path.join(__dirname,'../README.md'),'utf8');
+  assert.match(readme,/First time opening Folio on Mac\?/);
+  assert.match(readme,/paid Apple Developer ID/);
+  assert.match(readme,/click \*\*Done\*\*/);
+  assert.match(readme,/Open Anyway/);
+  assert.match(readme,/xattr -dr com\.apple\.quarantine \/Applications\/Folio\.app/);
+  assert.match(readme,/Do not disable macOS system protections globally/);
+  assert.match(readme,/sh build\.sh/);
 });
 test('review navigates and highlights the exact phrase',()=>{
   const {el}=panel();el.example.click();el.items.children[0].click();
