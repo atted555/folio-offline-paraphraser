@@ -1,0 +1,259 @@
+name: Package a Folio release
+
+# Manual only. The maintainer chooses the tag. This workflow does not run on pull requests.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.3.2
+        required: true
+        type: string
+      target:
+        description: Full commit SHA already on main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  guard:
+    name: Check the requested tag and commit
+    if: github.repository == 'laxdrip/folio-offline-paraphraser'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      target: ${{ steps.check.outputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+          echo "$TARGET" | grep -Eq '^[0-9a-f]{40}$'
+          git fetch origin main --tags
+          git cat-file -e "$TARGET^{commit}"
+          git merge-base --is-ancestor "$TARGET" origin/main
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+
+  wording:
+    name: Wording rules and offline safeguards
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.target }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node build-web.js
+      - run: node --test tests/*.test.js
+
+  mac:
+    name: Mac package
+    needs: guard
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.target }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build and test the Mac app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ needs.guard.outputs.target }}"
+          node mobile/build.js
+          node --test tests/*.test.js
+          cmp build/mobile/Folio.html mobile/ios/Folio.swiftpm/Folio.html
+          sh build.sh | tee build-report.txt
+          "$(head -1 build-report.txt)/Folio.app/Contents/MacOS/Folio" --ui-test
+          unzip -q build/Folio-Mac.zip -d "$RUNNER_TEMP/check"
+          codesign --verify --all-architectures --strict "$RUNNER_TEMP/check/Folio.app"
+          "$RUNNER_TEMP/check/Folio.app/Contents/MacOS/Folio" --self-test
+          xcrun --sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" mobile/ios/Folio.swiftpm/Folio.swift -o build/FolioSimulator
+          python3 - <<'PY'
+          import subprocess,zipfile
+          from pathlib import Path
+          files=subprocess.check_output(['git','ls-files','mobile','web','src/wording.js','LICENSE','build-web.js'],text=True).splitlines()
+          files += ['build/mobile/Folio.html','mobile/ios/Folio.swiftpm/Folio.html']
+          with zipfile.ZipFile('build/Folio-Mobile-Source.zip','w') as archive:
+              for name in sorted(files):
+                  member=zipfile.ZipInfo('Folio-Mobile/'+name,(2026,12,28,0,0,0))
+                  member.external_attr=0o100644<<16
+                  archive.writestr(member,Path(name).read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folio-Mac-and-sources
+          path: |
+            build/Folio-Mac.zip
+            build/Folio-Offline.html
+            build/Folio-Mobile-Source.zip
+          if-no-files-found: error
+          retention-days: 2
+
+  windows:
+    name: Windows package
+    needs: guard
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.target }}
+          persist-credentials: false
+      - run: ./windows/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folio-Windows-x64
+          path: build/Folio-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 2
+
+  android:
+    name: Android debug APK
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.target }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/android/**/*.gradle', 'mobile/android/gradle.properties', 'mobile/assemble-android-debug.sh') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Build the debug-signed test APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          sh mobile/assemble-android-debug.sh
+          test -s build/Folio-Android-debug.apk
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump permissions build/Folio-Android-debug.apk | tee "$RUNNER_TEMP/apk-permissions.txt"
+          if grep -q INTERNET "$RUNNER_TEMP/apk-permissions.txt"; then
+            echo "The debug APK must not request internet permission." >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folio-Android-debug
+          path: build/Folio-Android-debug.apk
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    name: Publish the checked packages
+    needs: [guard, wording, mac, windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.target }}
+          persist-credentials: false
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: Folio-Mac-and-sources
+          path: packages
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: Folio-Windows-x64
+          path: packages
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: Folio-Android-debug
+          path: packages
+      - name: Inspect packages and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.guard.outputs.tag }}
+          TARGET: ${{ needs.guard.outputs.target }}
+        run: |
+          set -euo pipefail
+          cd packages
+          files=(Folio-Mac.zip Folio-Offline.html Folio-Windows-x64.zip Folio-Mobile-Source.zip Folio-Android-debug.apk)
+          python3 - <<'PY'
+          import hashlib, re, zipfile
+          from pathlib import Path
+          files=['Folio-Mac.zip','Folio-Offline.html','Folio-Windows-x64.zip','Folio-Mobile-Source.zip','Folio-Android-debug.apk']
+          def check(data):
+              for raw in (data,data.replace(b'\0',b'')):
+                  assert not re.search(rb'/Users/|\\Users\\|/home/|ghp_\w{15,}|github_pat_\w{15,}|BEGIN [A-Z ]*PRIVATE KEY|\.gguf|\.onnx|\.mlmodel',raw,re.I)
+          for name in files:
+              path=Path(name)
+              check(path.read_bytes())
+              if name.endswith('.zip') or name.endswith('.apk'):
+                  with zipfile.ZipFile(path) as archive:
+                      assert archive.testzip() is None
+                      names=archive.namelist()
+                      for member in names:
+                          assert not re.search(r'^/|\.\.|\.DS_Store|__MACOSX|\.pdb$|/experiments/|/\.git|classifier\.js|\.keystore|\.mobileprovision|\.env$',member)
+                          data=archive.read(member)
+                          check(data)
+                          if member.endswith('Resources/wording.js'): assert data==Path('../src/wording.js').read_bytes()
+                      if name=='Folio-Windows-x64.zip':
+                          assert Path('Folio-Offline.html').read_bytes() in archive.read('Folio.exe')
+                      if name=='Folio-Android-debug.apk':
+                          html=archive.read('assets/Folio.html')
+                          assert b'id="draft"' in html
+                          assert b"connect-src 'none'" in html
+                          assert b'#download,#saveMD{display:none}' in html
+              print(hashlib.sha256(path.read_bytes()).hexdigest(), name)
+          PY
+          cat > ../release.md <<NOTES
+          Folio is a free offline paraphraser for English writing. It runs without an account, subscription or AI model.
+
+          ## Choose your edition
+
+          - **[Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/${TAG}/Folio-Offline.html)** — Save the file and open it in a modern desktop browser. Tested in Edge and Chrome on Windows.
+          - **[Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/${TAG}/Folio-Mac.zip)** — For Apple silicon and Intel Macs on macOS 14 or later. Unzip, move Folio to Applications, open it and click the pencil. Control + Option + F toggles the panel when available.
+          - **[Windows x64 preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/${TAG}/Folio-Windows-x64.zip)** — Extract the entire ZIP and open Folio.exe. Keep the DLLs with it. Requires .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime. Ctrl + Alt + F brings Folio forward when available.
+          - **[Android debug test APK](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/${TAG}/Folio-Android-debug.apk)** — Debug-signed build for sideloading. Not a Play Store package. Android will warn that the installer is unknown. Compare the SHA-256 below. [Sideload notes](https://github.com/laxdrip/folio-offline-paraphraser/blob/${TAG}/mobile/README.md).
+          - **[Phone and tablet source previews](https://github.com/laxdrip/folio-offline-paraphraser/releases/download/${TAG}/Folio-Mobile-Source.zip)** — Android Studio and iOS projects with the editor bundled. [Build guide](https://github.com/laxdrip/folio-offline-paraphraser/tree/${TAG}/mobile).
+
+          The Mac build is signed locally and has no Apple notarization. The Windows preview is unsigned. The Android APK is a debug test build. Use the browser file if your system blocks an app.
+
+          Folio uses local writing rules. It cannot determine authorship. Please use fictional text in [public issue reports](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml).
+
+          ## SHA-256
+
+          \`\`\`text
+          NOTES
+          sha256sum "\${files[@]}" >> ../release.md
+          echo '\`\`\`' >> ../release.md
+          gh release create "\$TAG" "\${files[@]}" --target "\$TARGET" --title "Folio \${TAG#v} · Offline paraphraser for Mac, Windows, Android and browsers" --notes-file ../release.md

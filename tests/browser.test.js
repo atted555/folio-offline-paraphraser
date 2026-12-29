@@ -54,6 +54,24 @@ test('README tells Mac users how to open Folio the first time',()=>{
   assert.match(readme,/Do not disable macOS system protections globally/);
   assert.match(readme,/sh build\.sh/);
 });
+test('README and mobile docs describe the roadmap and Android debug APK',()=>{
+  const readme=fs.readFileSync(path.join(__dirname,'../README.md'),'utf8');
+  const roadmap=fs.readFileSync(path.join(__dirname,'../ROADMAP.md'),'utf8');
+  const mobile=fs.readFileSync(path.join(__dirname,'../mobile/README.md'),'utf8');
+  const contributing=fs.readFileSync(path.join(__dirname,'../CONTRIBUTING.md'),'utf8');
+  assert.match(readme,/## Roadmap/);
+  assert.match(readme,/ROADMAP\.md/);
+  assert.match(readme,/Folio-Android-debug\.apk/);
+  assert.match(readme,/debug-signed test APK/);
+  assert.match(readme,/good first issues/);
+  assert.match(roadmap,/does not add accounts, tracking, analytics, network calls/);
+  assert.match(mobile,/debug-signed test build/);
+  assert.match(mobile,/Folio-Android-debug\.apk/);
+  assert.match(mobile,/not a Play Store package/);
+  assert.match(contributing,/good first issue/);
+  assert.match(contributing,/issues\/4/);
+  assert.match(contributing,/node build-web\.js/);
+});
 test('review navigates and highlights the exact phrase',()=>{
   const {el}=panel();el.example.click();el.items.children[0].click();
   assert.equal(el.draft.selected,'In today’s fast-paced world,');
