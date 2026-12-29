@@ -31,6 +31,12 @@ test('sample never appears in output',()=>assert.ok(!JSON.stringify(edit('Use th
 test('bounded work on large inputs',()=>assert.equal(edit('utilize '.repeat(3500)).changes.length,240));
 test('preserve all-caps labels',()=>assert.equal(rewrite('UTILIZE OUR TOOLS.'),'UTILIZE OUR TOOLS.'));
 test('empty text',()=>assert.equal(rewrite(''),''));
+test('fix receive typo variants but protect quotes, URLs and all-caps',()=>{
+  assert.equal(rewrite('I recieved the notes. We are recieving mail. She recieves the notes.'),'I received the notes. We are receiving mail. She receives the notes.');
+  assert.equal(rewrite('Recieved with thanks.'),'Received with thanks.');
+  assert.equal(rewrite('"I recieved the notes." We recieved the notes.'),'"I recieved the notes." We received the notes.');
+  assert.equal(rewrite('See https://example.org/recieved and RECIEVED.'),'See https://example.org/recieved and RECIEVED.');
+});
 
 const {review}=require('../src/wording');
 test('review shows exact locations and does not infer the author',()=>{
