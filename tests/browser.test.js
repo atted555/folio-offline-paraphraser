@@ -35,6 +35,8 @@ test('portable file has no network, model or storage dependencies',()=>{
   assert.match(html,/MIT License/);
   assert.match(html,/https:\/\/github\.com\/laxdrip\/folio-offline-paraphraser\/releases\/latest/);
   assert.match(html,/href="https:\/\/github\.com\/laxdrip\/folio-offline-paraphraser"/);
+  assert.match(html,/Get Mac menu bar app &amp; offline builds/);
+  assert.match(html,/Star on GitHub/);
   assert.match(html,/id="siteLinks"/);
 });
 test('review navigates and highlights the exact phrase',()=>{

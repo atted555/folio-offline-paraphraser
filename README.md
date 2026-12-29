@@ -6,6 +6,10 @@ Rewrite English sentences, trim a draft to a word limit and keep the changes tha
 
 > **Try it in 30 seconds.** Open the [live demo](https://laxdrip.github.io/folio-offline-paraphraser/) on a phone or computer and click **Try example**. Choose **Edits** and uncheck a suggestion to put your words back. For offline use, save the [single HTML file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) and open it locally. You can turn Wi-Fi off after that download.
 
+<p align="center">
+  <img src="docs/folio.gif" width="420" alt="The built-in example switches from Light to Natural to Casual. Writing check locates a lead-in and a wordy phrase, then compares both versions.">
+</p>
+
 | Original | Folio in Natural mode |
 | --- | --- |
 | It is important to note that the dog ate my homework. | The dog ate my homework. |
@@ -40,13 +44,6 @@ Choose **Try example** in an empty editor. The full example goes from 35 words t
   <img src="docs/natural.png" width="41%" alt="Folio shortens the sample in four highlighted edits.">
   <img src="docs/tools.png" width="41%" alt="Mac writing tools showing a 22-word limit, a style profile and export controls.">
 </p>
-
-<details>
-<summary>Watch the 19-second Mac demo</summary>
-
-<img src="docs/folio.gif" width="420" alt="The built-in example switches from Light to Natural to Casual. Writing check locates a lead-in and a wordy phrase, then compares both versions.">
-
-</details>
 
 ## Try a word limit
 
