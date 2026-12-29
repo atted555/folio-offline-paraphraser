@@ -72,22 +72,39 @@ jobs:
   android:
     name: Android debug build
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: node mobile/build.js
-      - name: Build bundled app
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/android/**/*.gradle', 'mobile/android/gradle.properties', 'mobile/assemble-android-debug.sh') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Build the debug-signed test APK
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          mkdir -p "$RUNNER_TEMP/gradle-bootstrap"
-          cd "$RUNNER_TEMP/gradle-bootstrap"
-          touch settings.gradle build.gradle
-          gradle wrapper --gradle-version 8.10.2 --no-daemon
-          ./gradlew -p "$GITHUB_WORKSPACE/mobile/android" :app:assembleDebug --no-daemon
-          cd "$GITHUB_WORKSPACE"
-          unzip -p mobile/android/app/build/outputs/apk/debug/app-debug.apk assets/Folio.html | cmp - build/mobile/Folio.html
+          sh mobile/assemble-android-debug.sh
+          test -s build/Folio-Android-debug.apk
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump permissions build/Folio-Android-debug.apk | tee "$RUNNER_TEMP/apk-permissions.txt"
+          if grep -q INTERNET "$RUNNER_TEMP/apk-permissions.txt"; then
+            echo "The debug APK must not request internet permission." >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Folio-Android-debug
+          path: build/Folio-Android-debug.apk
+          if-no-files-found: error
+          retention-days: 5
 
   ios:
     name: iOS simulator compile

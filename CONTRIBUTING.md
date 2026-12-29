@@ -2,6 +2,8 @@
 
 Start with a fictional sentence and a small change. A useful bug report can be as short as “In Natural mode with no target, ‘I do not have the ability to dance’ should keep the negative wording.”
 
+See the [roadmap](ROADMAP.md) for near-term goals. New contributors can start with a [good first issue](https://github.com/laxdrip/folio-offline-paraphraser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Those tasks name the files to touch, the acceptance checks and how to test.
+
 ## Pick the right place
 
 - [Report an incorrect rewrite](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) with the mode, word limit and expected result.
@@ -13,9 +15,11 @@ Start with a fictional sentence and a small change. A useful bug report can be a
 Use Node.js 24. There is no package installation step.
 
 ```sh
-node mobile/build.js
+node build-web.js
 node --test tests/*.test.js
 ```
+
+`node mobile/build.js` also rebuilds the offline editor, then writes the mobile HTML files.
 
 Open `build/Folio-Offline.html` locally. Try the built-in example, reject one edit, type your own ending and cancel a mode change. Confirm that the ending survives. Test with Wi-Fi off and a narrow window.
 

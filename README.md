@@ -25,9 +25,12 @@ Folio offers specific edits you can review. It cannot tell whether a person or A
 | Windows, Mac, Linux or Chromebook | [Offline browser file](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Offline.html) | Save the HTML file and open it locally in a modern browser. No server or install needed. Tested in Chrome and Edge on Windows. |
 | Mac with Apple silicon or Intel, macOS 14+ | [Mac menu bar app](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Mac.zip) | Unzip, move Folio to Applications and click the pencil. Press **Control + Option + F** to toggle the panel when the shortcut is available. |
 | Windows x64 | [Windows desktop preview](https://github.com/laxdrip/folio-offline-paraphraser/releases/latest/download/Folio-Windows-x64.zip) | Extract the entire ZIP into its own folder and open Folio.exe. Keep the DLLs beside the app. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. **Ctrl + Alt + F** brings the window forward when available. |
-| Android, iPhone or iPad | [Mobile source previews](mobile/README.md) | For developers with Android Studio or Xcode. No store installs or phone compatibility claims yet. |
+| Android | [Mobile source preview](mobile/README.md) and, from the next release, `Folio-Android-debug.apk` | Debug test build for sideloading only. Not a Play Store package. Until that file is on a release, use the [live demo](https://laxdrip.github.io/folio-offline-paraphraser/) or [build from source](mobile/README.md). |
+| iPhone or iPad | [Mobile source preview](mobile/README.md) | For developers with Xcode. No store install or phone compatibility claim yet. |
 
 The Mac build is signed locally and has no Apple notarization. The Windows preview has no publisher signature. If system policy blocks an app, use the offline HTML file or [build from source](#build-from-source). Never turn off system protections to install Folio.
+
+The Android file, when a release includes it, is a debug-signed test APK named `Folio-Android-debug.apk`. It is for sideloading on a device you control. Android will warn that the installer is unknown. Compare the SHA-256 in the release notes before you open it. Folio does not request internet permission. This is not a store listing, and it is not a substitute for the browser editor if you do not want to sideload.
 
 ### First time opening Folio on Mac?
 
@@ -110,7 +113,19 @@ Open `build/Folio-Offline.html`. Browser unit tests use a simulated interface. T
 
 **Windows** · From the repository root run `pwsh -File windows/build.ps1` on Windows x64 with a .NET SDK, .NET Framework 4.8 development tools and the WebView2 Runtime. The build restores the pinned WebView2 SDK, embeds the HTML editor, opens a temporary test window and creates `build/Folio-Windows-x64.zip`. Building requires internet access for dependencies. The installed editor works offline.
 
-**Mobile** · See [the mobile build guide](mobile/README.md).
+**Mobile** · See [the mobile build guide](mobile/README.md). From the repository root, `sh mobile/assemble-android-debug.sh` writes `build/Folio-Android-debug.apk` when JDK 17, Gradle 8.10.2 and Android SDK 35 are available. That APK is a debug test build.
+
+## Roadmap
+
+Near-term work, kept small enough for a solo maintainer and new contributors:
+
+- Add wording rules with a regression test and a nearby sentence that should stay unchanged.
+- Improve accessibility: keyboard use, visible focus, contrast, VoiceOver labels and screen-reader names.
+- Make the Mac install easier. Notarization can wait until a paid Apple Developer ID is available.
+- Attach an installable Android debug APK to the next release for sideload testing.
+- Polish the Windows preview.
+
+Folio stays free, offline, and free of accounts, tracking and network calls. Details live in [ROADMAP.md](ROADMAP.md). Small starter tasks are listed as [good first issues](https://github.com/laxdrip/folio-offline-paraphraser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Contributing
 

@@ -1,5 +1,10 @@
 # Folio changes
 
+## Unreleased
+
+- Add a public roadmap and starter issues for contributors.
+- Prepare a debug-signed Android test APK for the next release. The current published release does not include that file.
+
 ## 0.3.1
 
 - Preserve negation and auxiliaries in phrases such as “I do not have the ability to dance,” including with a tight word target.
