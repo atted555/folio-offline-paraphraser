@@ -125,7 +125,7 @@ Near-term work, kept small enough for a solo maintainer and new contributors:
 - Attach an installable Android debug APK to the next release for sideload testing.
 - Polish the Windows preview.
 
-Folio stays free, offline, and free of accounts, tracking and network calls. Details live in [ROADMAP.md](ROADMAP.md). Small starter tasks are listed as [good first issues](https://github.com/laxdrip/folio-offline-paraphraser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+Folio stays free, offline, and free of accounts, tracking and network calls. Details live in [ROADMAP.md](ROADMAP.md). Small starter tasks are listed in [CONTRIBUTING.md](CONTRIBUTING.md) and as [good first issues](https://github.com/laxdrip/folio-offline-paraphraser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## Contributing
 

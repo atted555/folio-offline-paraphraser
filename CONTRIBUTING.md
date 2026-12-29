@@ -4,6 +4,15 @@ Start with a fictional sentence and a small change. A useful bug report can be a
 
 See the [roadmap](ROADMAP.md) for near-term goals. New contributors can start with a [good first issue](https://github.com/laxdrip/folio-offline-paraphraser/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Those tasks name the files to touch, the acceptance checks and how to test.
 
+Starter tasks:
+
+- [Fix receive typo variants](https://github.com/laxdrip/folio-offline-paraphraser/issues/4)
+- [Cover should of went](https://github.com/laxdrip/folio-offline-paraphraser/issues/5)
+- [Add owing to → because of](https://github.com/laxdrip/folio-offline-paraphraser/issues/6)
+- [Raise contrast of unselected mode tabs](https://github.com/laxdrip/folio-offline-paraphraser/issues/7)
+- [Add VoiceOver labels to Mac segmented controls](https://github.com/laxdrip/folio-offline-paraphraser/issues/8)
+- [Add a skip link to the original draft](https://github.com/laxdrip/folio-offline-paraphraser/issues/9)
+
 ## Pick the right place
 
 - [Report an incorrect rewrite](https://github.com/laxdrip/folio-offline-paraphraser/issues/new?template=bad-edit.yml) with the mode, word limit and expected result.

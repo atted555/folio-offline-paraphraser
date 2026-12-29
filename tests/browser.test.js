@@ -69,6 +69,7 @@ test('README and mobile docs describe the roadmap and Android debug APK',()=>{
   assert.match(mobile,/Folio-Android-debug\.apk/);
   assert.match(mobile,/not a Play Store package/);
   assert.match(contributing,/good first issue/);
+  assert.match(contributing,/issues\/4/);
   assert.match(contributing,/node build-web\.js/);
 });
 test('review navigates and highlights the exact phrase',()=>{
